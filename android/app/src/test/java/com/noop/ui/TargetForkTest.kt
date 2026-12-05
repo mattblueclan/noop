@@ -40,8 +40,9 @@ class TargetForkTest {
             row("Other", "my-whoop", now - 30) +
             row("Tennis", "my-whoop", 0) // older than a year: ignored
         assertEquals(
-            listOf("Pickleball", "Yard work/Gardening", "Strength"),
-            QuickStartPrefs.suggested(rows, nowSec = now).map { it.name },
+            listOf("Pickleball", "Yard work/Gardening"),
+            QuickStartPrefs.suggested(rows, QuickStartKind.ACTIVITY, nowSec = now).map { it.name },
         )
+        assertEquals(listOf("Strength"), QuickStartPrefs.suggested(rows, QuickStartKind.WORKOUT, nowSec = now).map { it.name })
     }
 }

@@ -2695,7 +2695,7 @@ private fun LiquidTodayHeader(
             }
             // (b) Quick-add (+), the accented primary. Mirrors iOS's LiquidAddButton (a glyph on a translucent
             // disc → the quick-actions menu). Sized to match the rest of the liquid cluster (shared HeaderClusterControl).
-            QuickActionDisc(onClick = onQuickActions)
+            if (!TARGET_HIDE_QUICK_ADD) QuickActionDisc(onClick = onQuickActions) // fork
             // (c) Active-device battery ring showing the % (iOS LiquidBatteryButton). Tap → Devices.
             // Not drawn when the active device is neither the strap nor a ring with a charge of its own to
             // show: an empty "Strap battery" ring under a streaming ring is a control asserting something

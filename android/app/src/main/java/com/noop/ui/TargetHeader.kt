@@ -56,6 +56,10 @@ const val TARGET_BRAND_HEADER = true
  *  note on Today is a separate card and is unaffected. */
 const val TARGET_HIDE_SYNC_CHIP = true
 
+/** Header switch (2026-12-05): true hides the Today header's "+" (Quick actions). Its menu held the Updates
+ *  inbox and shortcuts to other screens; the screens are also on the More tab. */
+const val TARGET_HIDE_QUICK_ADD = true
+
 /**
  * Fork-only (Target): the Today header's title block. On the current day it shows the live Target mark
  * beside "Target"; on a past day it shows that day's name instead ("Yesterday", "Tuesday"), so it is

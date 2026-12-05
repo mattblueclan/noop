@@ -55,24 +55,44 @@ import com.noop.analytics.WorkoutSport
 import com.noop.data.WorkoutRow
 
 /**
- * Fork-only (Target): one-tap workout starts on Today. A grid of the user's activities; a tap starts
- * that workout and opens the live workout screen (the same screen the full "Start a workout" picker
- * opens), or re-opens it if a workout is already running. "Edit" picks which activities show.
+ * Fork-only (Target): one-tap starts on Today, in two grids of up to six: "Start Activity…" (sports,
+ * sauna, chores: everything that is not a workout) and "Start Workout…" (gym, cardio and fitness
+ * sessions, [QuickStartKind.WORKOUT_NAMES]). A tap starts that session and opens the live workout screen,
+ * or re-opens it if one is already running. Each grid's "Edit" picks its own list.
  *
- * Until the user edits the list, it shows their most-logged activities from the last year of workout
+ * Until the user edits a grid, it shows their most-logged sessions of that kind from the last year of
  * history, so a fresh install (each child's phone too) starts sensible with nothing hard-coded.
  * Hooked into Today's Workouts section by one line in TodayScreen.kt.
  */
+enum class QuickStartKind(val key: String, val title: String, val noun: String, val starters: List<String>) {
+    ACTIVITY("target.quickStart", "Start Activity…", "activities",
+        listOf("Tennis", "Pickleball", "Golf", "Basketball", "Hiking", "Dancing")),
+    WORKOUT("target.quickStartWorkouts", "Start Workout…", "workouts",
+        listOf("Strength", "Running", "Walking", "Cycling", "Yoga", "HIIT"));
+
+    fun accepts(sport: Sport): Boolean = (sport.name in WORKOUT_NAMES) == (this == WORKOUT)
+
+    companion object {
+        /** Catalogue sports that count as workouts; every other sport is an activity. */
+        val WORKOUT_NAMES = setOf(
+            "Strength", "Weightlifting", "Powerlifting", "Bodybuilding", "CrossFit", "HIIT", "Boot camp",
+            "Calisthenics", "Workout", "Running", "Treadmill run", "Treadmill walk", "Walking", "Nordic walking",
+            "Rucking", "Cycling", "Indoor cycle", "Spinning", "Mountain biking", "Elliptical", "Stair climber",
+            "Row machine", "Rowing", "Pool swim", "Open-water swim", "Yoga", "Pilates", "Stretching",
+            "Jump rope", "Boxing", "Kickboxing",
+        )
+    }
+}
+
 object QuickStartPrefs {
-    private const val KEY = "target.quickStart"
-    const val MAX = 8
+    const val MAX = 6
 
-    /** The user's saved list, or null when they have never edited it. */
-    fun saved(context: Context): List<String>? =
-        NoopPrefs.of(context).getString(KEY, null)?.let { RecentSportsPrefs.decode(it) }
+    /** The user's saved list for [kind], or null when they have never edited it. */
+    fun saved(context: Context, kind: QuickStartKind): List<String>? =
+        NoopPrefs.of(context).getString(kind.key, null)?.let { RecentSportsPrefs.decode(it) }
 
-    fun save(context: Context, names: List<String>) {
-        NoopPrefs.of(context).edit().putString(KEY, RecentSportsPrefs.encode(names.take(MAX))).apply()
+    fun save(context: Context, kind: QuickStartKind, names: List<String>) {
+        NoopPrefs.of(context).edit().putString(kind.key, RecentSportsPrefs.encode(names.take(MAX))).apply()
     }
 
     /** WHOOP export names that differ from the catalogue's (grouping only folds case and spaces). */
@@ -94,13 +114,13 @@ object QuickStartPrefs {
         return WorkoutSport.all.firstOrNull { it.name == name }
     }
 
-    /** Most-logged catalogue activities over the last year, most frequent first. "Other" never counts. */
-    fun suggested(workouts: List<WorkoutRow>, nowSec: Long = System.currentTimeMillis() / 1000): List<Sport> {
+    /** Most-logged catalogue sports of [kind] over the last year, most frequent first. "Other" never counts. */
+    fun suggested(workouts: List<WorkoutRow>, kind: QuickStartKind, nowSec: Long = System.currentTimeMillis() / 1000): List<Sport> {
         val since = nowSec - 365L * 86_400
         return workouts.asSequence()
             .filter { it.startTs >= since }
             .mapNotNull { catalogueSport(it.sport) }
-            .filter { it.name != WorkoutSport.default.name }
+            .filter { it.name != WorkoutSport.default.name && kind.accepts(it) }
             .groupingBy { it.name }.eachCount()
             .entries.sortedByDescending { it.value }
             .mapNotNull { e -> WorkoutSport.all.firstOrNull { it.name == e.key } }
@@ -108,16 +128,19 @@ object QuickStartPrefs {
             .toList()
     }
 
-    /** What the grid shows: the saved list, else history, else a generic starter set. */
-    fun resolve(context: Context, workouts: List<WorkoutRow>): List<Sport> {
-        saved(context)?.let { names ->
+    /**
+     * What a grid shows: the saved list, else history, else a generic starter set; only sports of its
+     * [kind], at most [MAX]. (A list saved before the two grids existed may hold a workout: it moves to
+     * the Workout grid's suggestions rather than showing twice.)
+     */
+    fun resolve(context: Context, workouts: List<WorkoutRow>, kind: QuickStartKind): List<Sport> {
+        saved(context, kind)?.let { names ->
             return names.mapNotNull { n -> WorkoutSport.all.firstOrNull { it.name.equals(n, ignoreCase = true) } }
+                .filter { kind.accepts(it) }.take(MAX)
         }
-        val fromHistory = suggested(workouts)
-        if (fromHistory.size >= 4) return fromHistory
-        val starters = listOf("Walking", "Running", "Strength", "Cycling", "Yoga", "HIIT")
-            .mapNotNull { n -> WorkoutSport.all.firstOrNull { it.name == n } }
-        return (fromHistory + starters).distinctBy { it.name }.take(6)
+        val fromHistory = suggested(workouts, kind)
+        val starters = kind.starters.mapNotNull { n -> WorkoutSport.all.firstOrNull { it.name == n } }
+        return (fromHistory + starters).distinctBy { it.name }.take(MAX)
     }
 }
 
@@ -142,10 +165,7 @@ fun TargetQuickStart(vm: AppViewModel) {
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (vm.workouts.value.isEmpty()) vm.loadWorkouts() }
 
-    var revision by remember { mutableStateOf(0) }
-    val sports = remember(workouts, revision) { QuickStartPrefs.resolve(context, workouts) }
     var showLive by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
     var pendingGps by remember { mutableStateOf<Sport?>(null) }
 
     val startWithGps = rememberRequestLocation { granted ->
@@ -167,15 +187,6 @@ fun TargetQuickStart(vm: AppViewModel) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Start an activity", style = NoopType.headline, color = Palette.textPrimary)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { editing = true }) {
-                Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(Metrics.space4))
-                Text("Edit", style = NoopType.subhead, color = Palette.accent)
-            }
-        }
         active?.let { w ->
             QuickStartTile(
                 label = "${quickStartLabel(w.sport.name)} in progress. Tap to open",
@@ -185,25 +196,9 @@ fun TargetQuickStart(vm: AppViewModel) {
                 onClick = { showLive = true },
             )
         }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
-            verticalArrangement = Arrangement.spacedBy(Metrics.space8),
-            maxItemsInEachRow = 2,
-        ) {
-            sports.forEach { sport ->
-                QuickStartTile(
-                    label = quickStartLabel(sport.name),
-                    icon = quickStartIcon(sport.name),
-                    highlighted = active?.sport?.name == sport.name,
-                    modifier = Modifier.weight(1f),
-                    onClick = { start(sport) },
-                )
-            }
-            if (sports.isEmpty()) {
-                QuickStartTile("Add activities", Icons.Filled.Add, false, Modifier.weight(1f)) { editing = true }
-            }
-        }
+        QuickStartGrid(QuickStartKind.ACTIVITY, workouts, active?.sport?.name) { start(it) }
+        Spacer(Modifier.size(Metrics.space4))
+        QuickStartGrid(QuickStartKind.WORKOUT, workouts, active?.sport?.name) { start(it) }
     }
 
     if (showLive) {
@@ -214,12 +209,54 @@ fun TargetQuickStart(vm: AppViewModel) {
             LiveWorkoutScreen(vm = vm, onClose = { showLive = false })
         }
     }
+}
+
+/** One titled grid ("Start Activity…" / "Start Workout…") with its own Edit list. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, activeSport: String?, start: (Sport) -> Unit) {
+    val context = LocalContext.current
+    var revision by remember { mutableStateOf(0) }
+    val sports = remember(workouts, revision) { QuickStartPrefs.resolve(context, workouts, kind) }
+    var editing by remember { mutableStateOf(false) }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(kind.title, style = NoopType.headline, color = Palette.textPrimary)
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { editing = true }) {
+            Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(Metrics.space4))
+            Text("Edit", style = NoopType.subhead, color = Palette.accent)
+        }
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
+        verticalArrangement = Arrangement.spacedBy(Metrics.space8),
+        maxItemsInEachRow = 2,
+    ) {
+        sports.forEach { sport ->
+            QuickStartTile(
+                label = quickStartLabel(sport.name),
+                icon = quickStartIcon(sport.name),
+                highlighted = activeSport == sport.name,
+                modifier = Modifier.weight(1f),
+                onClick = { start(sport) },
+            )
+        }
+        // An odd count leaves a gap so the last tile keeps half width like the rest.
+        if (sports.size % 2 == 1) Spacer(Modifier.weight(1f))
+        if (sports.isEmpty()) {
+            QuickStartTile("Add ${kind.noun}", Icons.Filled.Add, false, Modifier.weight(1f)) { editing = true }
+        }
+    }
     if (editing) {
         QuickStartEditor(
+            kind = kind,
             initial = sports.map { it.name },
             onDismiss = { editing = false },
             onSave = { names ->
-                QuickStartPrefs.save(context, names)
+                QuickStartPrefs.save(context, kind, names)
                 revision++
                 editing = false
             },
@@ -256,14 +293,14 @@ private fun QuickStartTile(
 
 /** Pick and order the grid's activities: checked ones show, in the order they were checked. */
 @Composable
-private fun QuickStartEditor(initial: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
+private fun QuickStartEditor(kind: QuickStartKind, initial: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
     val chosen = remember { mutableStateListOf<String>().apply { addAll(initial) } }
     var query by remember { mutableStateOf("") }
-    val all = WorkoutSport.all.filter { it.name.contains(query, ignoreCase = true) }
+    val all = WorkoutSport.all.filter { kind.accepts(it) && it.name.contains(query, ignoreCase = true) }
     val scroll = rememberScrollState()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Your activities") },
+        title = { Text("Your ${kind.noun}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
                 Text(

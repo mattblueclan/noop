@@ -81,7 +81,8 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - **Strain scale and header (2026-12-05):** Strain defaults to WHOOP's 0–21 scale (`UnitPrefs.effortScale` in`
   `Units.kt`, one `// fork` line; a saved choice in Settings still wins). The Today header's sync chip ("✓ 2m") is
   hidden by `TARGET_HIDE_SYNC_CHIP` in `TargetHeader.kt` (one `// fork` line in `TodayScreen.kt`); it also carried a
-  tap-to-reconnect.
+  tap-to-reconnect. The "+" (Quick actions) is hidden by `TARGET_HIDE_QUICK_ADD` (one more `// fork` line); its menu
+  was the only way into the Updates inbox, so that inbox has no entry point while it's hidden.
 - **Score names (2026-12-05):** Matt wants WHOOP's names: upstream's Charge / Effort / Rest read as Recovery / Strain
   / Sleep. `rebrand.mjs` does it (`SCORE_RULES`) in the English `res/values` strings and in Kotlin literals under
   `com/noop/ui` and `com/noop/widget`, so it re-applies after every upstream merge like the Target rename. Left alone:
@@ -109,9 +110,11 @@ Connect), WHOOP for activity.
   and Cleaning; `ExerciseTypes.EXTRA` appends it with one `// fork` line. The last two match WHOOP's own
   export names so imported history and new sessions group together.
 - **One-tap starts:** `android/.../ui/TargetQuickStart.kt`, shown at the top of Today's Workouts section (one
-  `// fork` line in `TodayScreen.kt`). Up to 8 activities; tap starts the workout and opens the live screen.
-  "Edit" saves the user's own list (pref `target.quickStart`); before that it shows the most-logged
-  activities of the last year, so each install (kids too) starts sensible. Nothing is hard-coded to Matt.
+  `// fork` line in `TodayScreen.kt`). Two grids of up to 6 each: "Start Activity…" (sports, sauna, chores) and
+  "Start Workout…" (gym/cardio/fitness, `QuickStartKind.WORKOUT_NAMES`). A tap starts the session and opens the
+  live screen. Each "Edit" saves its own list (prefs `target.quickStart` and `target.quickStartWorkouts`); before
+  that a grid shows the most-logged sports of its kind from the last year, topped up from a starter set, so each
+  install (kids too) starts sensible. Nothing is hard-coded to Matt.
 - **Matt's history labels:** WHOOP's "Squash" (529) was really racquetball, logged before WHOOP added
   Racquetball. His "Warm Bath" sessions (hot tub) don't appear by that name in WHOOP's export; they are
   probably among the 319 "Activity" rows and can't be told apart. Deliberately no Squash→Racquetball alias in
