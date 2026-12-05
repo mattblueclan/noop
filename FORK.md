@@ -72,7 +72,12 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   still shorten with "…" when the header chips need the room; that is upstream's intended behaviour. Chart
   axis labels (`Charts.kt`) and the PDF report (`TrendsReport.kt`) still draw with Android's system font
   through `android.graphics.Typeface`.
-- **Today header (2026-12-05):** `android/.../ui/TargetHeader.kt`. The live Target mark plus "Target" replace the
+- **Wordmark (2026-12-05):** concept B from `branding/wordmark-concepts.html`: "TARGET" in bold capitals with the
+  "A" drawn as the Blue Clan archer's arrowhead (solid point, notched base, no crossbar). `TargetWordmark()` in
+  `TargetHeader.kt` draws it as text plus an inline arrowhead, so it scales with any font size. Used in the Today
+  header (white) and Settings → About (navy with a blue arrowhead). Other "TARGET" spots (onboarding overline, PDF
+  report, the Components.kt wordmark) are still plain text.
+- **Today header (2026-12-05):** `android/.../ui/TargetHeader.kt`. The live Target mark plus the wordmark replace the
   "Today" title on the current day; a past day shows its name ("Yesterday"). The date sits underneath with the
   Arrange button. The centred spaced-out wordmark row is switched off (`TARGET_BRAND_HEADER`); its reconnect
   button is covered by the header's sync chip. The mark's pulse beats at the live heart rate and dims when no
@@ -139,7 +144,7 @@ Connect), WHOOP for activity.
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`
   (the one-tap row; Key Metrics tiles labelled Charge/Effort like the hero rings instead of Recovery/Strain; the
   "No cardio load yet" note on a card with darker text so it reads on the sky), the clock
-  row in `SettingsScreen.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
+  row and the About wordmark in `SettingsScreen.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
   (each marked `// fork`), and the rebranded
   strings (handled by `rebrand.mjs --merge`).
 
