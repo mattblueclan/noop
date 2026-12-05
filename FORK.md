@@ -77,6 +77,25 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - **Not done yet:** the accent picker still labels the
   default accent "Mint"; the iOS/macOS (Swift) side is untouched.
 
+## Activities and workouts (2026-12-05)
+
+Matt's main use: all-day wear, tracking activities (racquetball, pickleball, tennis, weightlifting about 5x a
+week, dry sauna, hot tub, yard work, house cleaning). He cares most about Effort/strain, activity, calories,
+steps and distance. Long-term wish: Oura ring for sleep, Fitbit scale for weight and body fat (via Health
+Connect), WHOOP for activity.
+
+- **Added activities:** `android/.../ingest/TargetActivities.kt` adds Sauna, Hot tub, "Yard work/Gardening"
+  and Cleaning; `ExerciseTypes.EXTRA` appends it with one `// fork` line. The last two match WHOOP's own
+  export names so imported history and new sessions group together.
+- **One-tap starts:** `android/.../ui/TargetQuickStart.kt`, shown at the top of Today's Workouts section (one
+  `// fork` line in `TodayScreen.kt`). Up to 8 activities; tap starts the workout and opens the live screen.
+  "Edit" saves the user's own list (pref `target.quickStart`); before that it shows the most-logged
+  activities of the last year, so each install (kids too) starts sensible. Nothing is hard-coded to Matt.
+- **Matt's history labels:** WHOOP's "Squash" (529) was really racquetball, logged before WHOOP added
+  Racquetball. His "Warm Bath" sessions (hot tub) don't appear by that name in WHOOP's export; they are
+  probably among the 319 "Activity" rows. Imported history is read-only in the app, so renaming them would
+  need a new feature. Deliberately no Squash→Racquetball alias in code (wrong for a real squash player).
+
 ## Every session (on any device)
 
 1. `git fetch origin` and `git pull --ff-only` (global rule), plus `git fetch upstream`. Report how many
@@ -90,10 +109,12 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - To keep merges easy: prefer adding new files over editing upstream files, keep edits to upstream files small
   and grouped, and don't reformat upstream code.
 - Our files that upstream doesn't have: `FORK.md`, `.claude/settings.json`, `Tools/fork/`, `branding/`,
-  `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`, and the one `@FORK.md`
+  `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
+  `android/.../ui/TargetQuickStart.kt`, `android/.../ingest/TargetActivities.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
-  `LiquidSky.kt`, two lines in `Theme.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
+  `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt` and `TodayScreen.kt`, the clock
+  row in `SettingsScreen.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
   (each marked `// fork`), and the rebranded
   strings (handled by `rebrand.mjs --merge`).
 

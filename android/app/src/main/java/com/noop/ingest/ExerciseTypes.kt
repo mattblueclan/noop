@@ -152,7 +152,7 @@ object ExerciseTypes {
         // Polo: as Horseback riding already does.
         "Polo" to EX.EXERCISE_TYPE_OTHER_WORKOUT,
         "Skydiving" to EX.EXERCISE_TYPE_OTHER_WORKOUT,
-    )
+    ) + TargetActivities.EXTRA // fork: Target's extra activities (TargetActivities.kt)
 
     /** Types where a route makes sense -> GPS defaults on. */
     val DISTANCE_TYPES: Set<Int> = setOf(

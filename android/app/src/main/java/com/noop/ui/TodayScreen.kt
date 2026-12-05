@@ -1857,6 +1857,7 @@ fun TodayScreen(
                             modifier = Modifier.fillMaxWidth().staggeredAppear(stagger),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            if (selectedDayOffset == 0) TargetQuickStart(viewModel) // fork: one-tap starts (TargetQuickStart.kt)
                             TodayWorkoutsSection(footer.recentWorkouts, onSelect = { selectedWorkoutRow = it })
                         }
                         // HEART RATE, the live HR thread / trend card. #991: header + card in a Column.
