@@ -130,7 +130,9 @@ Connect), WHOOP for activity.
   `android/.../ingest/TargetActivities.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
-  `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `TodayScreen.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, the clock
+  `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`
+  (the one-tap row; Key Metrics tiles labelled Charge/Effort like the hero rings instead of Recovery/Strain; the
+  "No cardio load yet" note on a card with darker text so it reads on the sky), the clock
   row in `SettingsScreen.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
   (each marked `// fork`), and the rebranded
   strings (handled by `rebrand.mjs --merge`).

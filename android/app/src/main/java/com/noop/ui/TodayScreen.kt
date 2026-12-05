@@ -1737,7 +1737,8 @@ fun TodayScreen(
                             val todayEffort = if (selectedDayOffset == 0) effortForDay else null
                             if (todayEffort != null && todayEffort < 1.0) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 2.dp),
+                                    // fork: on a card so it reads on any sky colour (was bare textTertiary on the sky)
+                                    modifier = Modifier.fillMaxWidth().background(Palette.surfaceRaised.copy(alpha = 0.9f), RoundedCornerShape(Metrics.cornerSm)).padding(horizontal = 12.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.Top,
                                 ) {
@@ -1750,7 +1751,7 @@ fun TodayScreen(
                                     Text(
                                         uiString(R.string.l10n_today_screen_no_cardio_load_yet_effort_builds_e952006c),
                                         style = NoopType.footnote,
-                                        color = Palette.textTertiary,
+                                        color = Palette.textSecondary, // fork: was textTertiary
                                     )
                                 }
                             }
@@ -6002,7 +6003,7 @@ private fun MetricGrid(
         KeyMetric.CHARGE to run {
             val v = d?.recovery ?: lastScoredCharge?.value
             KeyTileData(
-                label = uiString(R.string.l10n_today_screen_recovery_ea924f72),
+                label = uiString(R.string.today_metric_charge), // fork: match the hero ring (was "Recovery")
                 value = d?.recovery?.let { "${it.roundToInt()}" }
                     ?: recoveryCalibration?.let { "$it/${Baselines.minNightsSeed}" }
                     ?: lastScoredCharge?.let { "${it.value.roundToInt()}" } ?: NO_DATA,
@@ -6013,7 +6014,7 @@ private fun MetricGrid(
             )
         },
         KeyMetric.EFFORT to KeyTileData(
-            label = uiString(R.string.l10n_today_screen_strain_79fe380e),
+            label = uiString(R.string.today_metric_effort), // fork: match the hero ring (was "Strain")
             // #1001: the resolved Effort, falling back to the stored column only when the caller passes
             // none (previews/tests). Reading `d.strain` here is what left this tile behind the hero ring.
             value = (effortForDay ?: d?.strain)?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: NO_DATA,
