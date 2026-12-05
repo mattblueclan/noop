@@ -602,6 +602,6 @@ fun NoopTheme(content: @Composable () -> Unit) {
         colorScheme = noopColorScheme(tokens, dark),
         typography = NoopMaterialTypography,
         shapes = NoopShapes,
-        content = content,
+        content = { TargetTypeScale(content) }, // fork: scale text for Montserrat's width (TargetTheme.kt)
     )
 }

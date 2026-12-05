@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll // fork
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -157,6 +158,7 @@ private fun CoachSetup(vm: CoachViewModel) {
                     selection = provider,
                     label = { it.displayName },
                     onSelect = { vm.selectProvider(context, it) },
+                    modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), // fork: 4 providers overflow
                 )
             }
 

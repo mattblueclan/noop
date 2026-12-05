@@ -255,7 +255,7 @@ private fun MetricRow(s: WeeklyMetricSummary, effortScale: EffortScale) {
             style = NoopType.bodyNumber,
             color = Palette.textPrimary,
             // 84 (was 64) so the Effort scale read-out ("21.6 / 100") fits on one line.
-            modifier = Modifier.width(84.dp),
+            modifier = Modifier.width(120.dp), // fork: was 84; Montserrat is wider
         )
         Spacer(Modifier.weight(1f))
         DeltaChip(s)

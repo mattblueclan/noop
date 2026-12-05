@@ -60,7 +60,7 @@ private fun hx(hex: Long): Color = Color(
 
 /** The ten keyframes mirror the real app's day-cycle scenes (SceneHeroBackground), as pure
  *  gradients rather than painted art. Hex values are byte-identical to the iOS source. */
-val liquidSkyKeys: List<LiquidSkyStop> = listOf(
+val noopLiquidSkyKeys: List<LiquidSkyStop> = listOf( // fork: Target's liquidSkyKeys live in TargetTheme.kt
     LiquidSkyStop(h = 0.0, top = hx(0x05060f), mid = hx(0x0b0e22), hor = hx(0x1a1440), stars = 1.0, warm = 0.0),
     LiquidSkyStop(h = 5.0, top = hx(0x0a0d24), mid = hx(0x1c1a4a), hor = hx(0x4a2a6a), stars = 0.6, warm = 0.0),
     LiquidSkyStop(h = 6.5, top = hx(0x1b1b4d), mid = hx(0x4a2f7d), hor = hx(0xb0567a), stars = 0.25, warm = 0.2),

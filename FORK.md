@@ -59,8 +59,22 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   palette laid over them. Dark: navy canvas `#0B1A2B` / `#0E2238` with blue accent `#3495D8`. Light: Light Blue
   canvas `#EAF4FB`, white cards, navy text, Deep Blue accent `#1F74B0`. Recovery stays red to green; Effort and
   Rest use the brand blues. `TargetMark()` in the same file draws the B2 mark in-app; `BrandMark()` in
-  `AppRoot.kt` calls it (one added line).
-- **Font:** Montserrat (Regular, Medium, SemiBold, Bold) in `android/app/src/main/res/font/`, from the official`n  JulietaUla/Montserrat repository, SIL Open Font License 1.1 (`branding/fonts/Montserrat-OFL.txt`). `NoopType.sans`n  in `Theme.kt` points at `TargetBrand.montserrat` (one edited line). Chart axis labels (`Charts.kt`) and the PDF`n  report (`TrendsReport.kt`) still draw with Android's system font through `android.graphics.Typeface`.`n- **Not done yet:** the accent picker still labels the
+  `AppRoot.kt` calls it (one added line). The Today sky gradient is re-keyed to brand blues: `liquidSkyKeys` lives
+  in `TargetTheme.kt`, and upstream's set is renamed `noopLiquidSkyKeys` in `LiquidSky.kt` (one edited line).
+  The strain/effort ramps are blue in both themes.
+- **Font:** Montserrat (Regular, Medium, SemiBold, Bold) in `android/app/src/main/res/font/`, from the official
+  JulietaUla/Montserrat repository, SIL Open Font License 1.1 (`branding/fonts/Montserrat-OFL.txt`). `NoopType.sans`
+  in `Theme.kt` points at `TargetBrand.montserrat` (one edited line). Montserrat is wider than the system font,
+  so `TargetTypeScale` (in `TargetTheme.kt`, `TYPE_SCALE = 0.92`) shrinks all app text slightly; `NoopTheme` in
+  `Theme.kt` wraps its content in it (one edited line). Two width fixes for the wider font: the Effort read-out
+  column in `WeeklyDigestCard.kt` (84 → 120dp) and a sideways-scrolling provider picker in `CoachScreen.kt`
+  (one line plus an import; upstream's four providers overflow the screen anyway). The Today greeting and date
+  still shorten with "…" when the header chips need the room; that is upstream's intended behaviour. Chart
+  axis labels (`Charts.kt`) and the PDF report (`TrendsReport.kt`) still draw with Android's system font
+  through `android.graphics.Typeface`.
+- **Screens checked on the phone (2026-12-05, dark theme):** Today, Trends, Sleep, Coach, More. Light theme
+  not checked yet.
+- **Not done yet:** the accent picker still labels the
   default accent "Mint"; the iOS/macOS (Swift) side is untouched.
 
 ## Every session (on any device)
@@ -78,7 +92,9 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - Our files that upstream doesn't have: `FORK.md`, `.claude/settings.json`, `Tools/fork/`, `branding/`,
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
-  two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, and the rebranded
+  two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
+  `LiquidSky.kt`, two lines in `Theme.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
+  (each marked `// fork`), and the rebranded
   strings (handled by `rebrand.mjs --merge`).
 
 ## Building

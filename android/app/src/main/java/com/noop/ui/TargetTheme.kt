@@ -3,6 +3,9 @@ package com.noop.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -61,6 +64,9 @@ val DarkTokens: PaletteTokens = NoopDarkTokens.copy(
     glowAmbient = Color(0xFF0F2A45),
     accent = TargetBrand.blue, accentHover = Color(0xFF5AAEE6), accentMuted = Color(0xFF13324F),
     focusRing = TargetBrand.blue,
+    // Strain ramp (workout durations, strain tiles) on the brand blues instead of amber.
+    strain000 = Color(0xFF1F5F94), strain033 = Color(0xFF2A7BC0), strain066 = TargetBrand.blue,
+    strain100 = Color(0xFF7DBDEB),
     // Effort on the brand blues; Rest on deep blue / light blue.
     effortColor = TargetBrand.eosBlue, effortDeep = TargetBrand.deepBlue, effortBright = Color(0xFF7DBDEB),
     effortGlow = TargetBrand.eosBlue,
@@ -91,6 +97,8 @@ val LightTokens: PaletteTokens = NoopLightTokens.copy(
     recovery000 = Color(0xFFCB3A2F), recovery030 = Color(0xFFD87328), recovery055 = Color(0xFFCFA528),
     recovery078 = Color(0xFF74A53A), recovery100 = Color(0xFF2E9E4F),
     statusPositive = Color(0xFF2E9E4F),
+    strain000 = Color(0xFF175A8A), strain033 = TargetBrand.deepBlue, strain066 = TargetBrand.blue,
+    strain100 = Color(0xFF5AAEE6),
     chargeColor = Color(0xFF2E9E4F), chargeDeep = Color(0xFF207A3C), chargeBright = Color(0xFF5FBE6E),
     chargeGlow = Color(0xFF2E9E4F),
     effortColor = TargetBrand.deepBlue, effortDeep = Color(0xFF175A8A), effortBright = TargetBrand.blue,
@@ -107,6 +115,42 @@ val LightTokens: PaletteTokens = NoopLightTokens.copy(
     titaniumDeep = TargetBrand.slate,
     tipCore = TargetBrand.navy,
 )
+
+/**
+ * Montserrat is about 10-15% wider than the platform sans the layouts were tuned for, which clipped
+ * labels ("RECOVE...", the Today date) and wrapped values. Rather than retune hundreds of call sites,
+ * scale all sp text by [TYPE_SCALE] here. The user's own accessibility font scale is multiplied, not
+ * replaced. NoopTheme wraps its content in this (one edited line in Theme.kt).
+ */
+const val TYPE_SCALE = 0.92f
+
+@Composable
+fun TargetTypeScale(content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * TYPE_SCALE), content = content)
+}
+
+/**
+ * The time-of-day sky behind each screen's header, re-keyed to the Blue Clan blues: deep navy at night,
+ * Blue Clan / Deep Blue by day, with no purple dawns or orange dusks. Same hours and star amounts as
+ * upstream's keyframes (now noopLiquidSkyKeys in LiquidSky.kt). The warm horizon wash is off (warm = 0),
+ * so no orange band appears.
+ */
+val liquidSkyKeys: List<LiquidSkyStop> = run {
+    fun c(hex: Long) = Color(0xFF000000 or hex)
+    listOf(
+        LiquidSkyStop(h = 0.0, top = c(0x05101C), mid = c(0x0A1A2C), hor = c(0x102A44), stars = 1.0, warm = 0.0),
+        LiquidSkyStop(h = 5.0, top = c(0x07142A), mid = c(0x0E2238), hor = c(0x1A3A5C), stars = 0.6, warm = 0.0),
+        LiquidSkyStop(h = 6.5, top = c(0x0E2238), mid = c(0x1A3F66), hor = c(0x2F6A9E), stars = 0.25, warm = 0.0),
+        LiquidSkyStop(h = 8.5, top = c(0x16467A), mid = c(0x2A6FAA), hor = c(0x5AA0D6), stars = 0.0, warm = 0.0),
+        LiquidSkyStop(h = 11.0, top = c(0x1F74B0), mid = c(0x3495D8), hor = c(0x9FCBEC), stars = 0.0, warm = 0.0),
+        LiquidSkyStop(h = 14.0, top = c(0x2380C2), mid = c(0x4AA3E0), hor = c(0xB6D9F2), stars = 0.0, warm = 0.0),
+        LiquidSkyStop(h = 17.5, top = c(0x17497C), mid = c(0x2A6FA8), hor = c(0x6AA6D6), stars = 0.0, warm = 0.0),
+        LiquidSkyStop(h = 19.5, top = c(0x0E2238), mid = c(0x17375A), hor = c(0x28507A), stars = 0.45, warm = 0.0),
+        LiquidSkyStop(h = 22.0, top = c(0x07111F), mid = c(0x0C1C30), hor = c(0x14304E), stars = 1.0, warm = 0.0),
+        LiquidSkyStop(h = 24.0, top = c(0x05101C), mid = c(0x0A1A2C), hor = c(0x102A44), stars = 1.0, warm = 0.0),
+    )
+}
 
 /**
  * The Target mark (launcher icon concept B2, "Crosshair Pulse") drawn in-app: an outer ring cut at the
