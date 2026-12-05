@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Target icon concepts</title>
+<style>
+  :root { --navy:#0E2238; --blue:#3495D8; --deep:#1F74B0; --slate:#5B6B7C; --light:#EAF4FB; }
+  body { margin:0; font-family: Montserrat, Arial, sans-serif; color:var(--navy); background:#fff; }
+  header { padding:32px 40px 8px; }
+  h1 { margin:0 0 6px; font-size:28px; }
+  header p { margin:0; color:var(--slate); max-width:760px; line-height:1.5; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:24px; padding:24px 40px 48px; }
+  .card { border:1px solid #DCE6EF; border-radius:16px; padding:22px; }
+  .card h2 { margin:0 0 4px; font-size:20px; }
+  .card h2 span { color:var(--blue); }
+  .card p { margin:0 0 18px; color:var(--slate); font-size:14px; line-height:1.5; }
+  .row { display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap; }
+  .tile { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:11px; color:var(--slate); }
+  .phone { background:linear-gradient(160deg,#cfd9e3,#8fa3b6); border-radius:14px; padding:14px; display:flex; gap:14px; align-items:center; }
+  .phone.dark { background:linear-gradient(160deg,#1b2633,#05090e); }
+  .phone .lbl { font-size:11px; color:#fff; text-align:center; margin-top:4px; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  svg { display:block; }
+  .circle { clip-path: circle(50%); }
+  .squircle { border-radius:28%; overflow:hidden; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Target: launcher icon concepts</h1>
+  <p>Each one is a variation on the Blue Clan target family, using the brands' own colours (Blue Clan blue #3495D8,
+     EOS.Blue #2695E3, Care Navy #0E2238, EOS charcoal #10171B). It keeps the tick marks and, in most, puts something
+     health-related at the centre. A–C follow Blue Clan Care (bold rings); D–F follow EOS.Blue (thin crosshair ring,
+     thick blue ring). Every icon is shown in a circle and a
+     rounded square (Android crops to whichever your launcher uses), at home-screen size, at a small size, and as the
+     single-colour version Android uses with themed icons.</p>
+</header>
+
+<!-- Shared artwork, 108x108 Android adaptive-icon grid (safe zone = 66 diameter circle). -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="heart" d="M54,62.5 C54,62.5 45,56.4 45,50.6 C45,47.2 47.5,44.8 50.5,44.8 C52.2,44.8 53.3,45.7 54,46.9 C54.7,45.7 55.8,44.8 57.5,44.8 C60.5,44.8 63,47.2 63,50.6 C63,56.4 54,62.5 54,62.5 Z"/>
+    <!-- tick marks: 4 short bars crossing the outer ring -->
+    <g id="ticks">
+      <rect x="52.6" y="21" width="2.8" height="9"/>
+      <rect x="52.6" y="78" width="2.8" height="9"/>
+      <rect x="21" y="52.6" width="9" height="2.8"/>
+      <rect x="78" y="52.6" width="9" height="2.8"/>
+    </g>
+
+    <!-- A: Bullseye Heart (navy background) -->
+    <g id="A">
+      <rect width="108" height="108" fill="#0E2238"/>
+      <circle cx="54" cy="54" r="27" fill="none" stroke="#FFFFFF" stroke-width="6"/>
+      <use href="#ticks" fill="#0E2238"/>
+      <circle cx="54" cy="54" r="17" fill="none" stroke="#3495D8" stroke-width="6.5"/>
+      <use href="#heart" fill="#FFFFFF" transform="translate(54 54) scale(.82) translate(-54 -54)"/>
+    </g>
+    <g id="A-mono">
+      <circle cx="54" cy="54" r="27" fill="none" stroke="#000" stroke-width="6"/>
+      <circle cx="54" cy="54" r="17" fill="none" stroke="#000" stroke-width="6.5"/>
+      <use href="#heart" fill="#000" transform="translate(54 54) scale(.82) translate(-54 -54)"/>
+    </g>
+
+    <!-- B: Pulse (navy background, heartbeat line through the bullseye) -->
+    <g id="B">
+      <rect width="108" height="108" fill="#0E2238"/>
+      <circle cx="54" cy="54" r="27" fill="none" stroke="#FFFFFF" stroke-width="6"/>
+      <use href="#ticks" fill="#0E2238"/>
+      <circle cx="54" cy="54" r="17" fill="none" stroke="#3495D8" stroke-width="6.5"/>
+      <path d="M33,55 H43.5 L47,48 L51.5,63 L56.5,42 L60.5,58 L63,55 H75" fill="none" stroke="#0E2238" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M33,55 H43.5 L47,48 L51.5,63 L56.5,42 L60.5,58 L63,55 H75" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="B-mono">
+      <circle cx="54" cy="54" r="27" fill="none" stroke="#000" stroke-width="6"/>
+      <circle cx="54" cy="54" r="17" fill="none" stroke="#000" stroke-width="6.5" stroke-dasharray="0"/>
+      <path d="M33,55 H43.5 L47,48 L51.5,63 L56.5,42 L60.5,58 L63,55 H75" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M33,55 H43.5 L47,48 L51.5,63 L56.5,42 L60.5,58 L63,55 H75" fill="none" stroke="#000" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+
+    <!-- C: Recovery Arc (white background; blue ring drawn as a score gauge) -->
+    <g id="C">
+      <rect width="108" height="108" fill="#FFFFFF"/>
+      <circle cx="54" cy="54" r="27" fill="none" stroke="#0E2238" stroke-width="6"/>
+      <use href="#ticks" fill="#FFFFFF"/>
+      <circle cx="54" cy="54" r="17" fill="none" stroke="#EAF4FB" stroke-width="6.5"/>
+      <circle cx="54" cy="54" r="17" fill="none" stroke="#3495D8" stroke-width="6.5" stroke-linecap="round"
+              stroke-dasharray="80 107" transform="rotate(-90 54 54)"/>
+      <circle cx="54" cy="54" r="5.5" fill="#0E2238"/>
+    </g>
+    <g id="C-mono">
+      <circle cx="54" cy="54" r="27" fill="none" stroke="#000" stroke-width="6"/>
+      <circle cx="54" cy="54" r="17" fill="none" stroke="#000" stroke-width="6.5" stroke-linecap="round"
+              stroke-dasharray="80 107" transform="rotate(-90 54 54)"/>
+      <circle cx="54" cy="54" r="5.5" fill="#000"/>
+    </g>
+
+    <!-- EOS.Blue-style crosshair: thin outer ring, ticks that cross it -->
+    <g id="eosTicks">
+      <rect x="52.4" y="22" width="3.2" height="8"/>
+      <rect x="52.4" y="78" width="3.2" height="8"/>
+      <rect x="22" y="52.4" width="8" height="3.2"/>
+      <rect x="78" y="52.4" width="8" height="3.2"/>
+    </g>
+
+    <!-- D: Crosshair Heart (EOS.Blue structure, Care heart; light) -->
+    <g id="D">
+      <rect width="108" height="108" fill="#FFFFFF"/>
+      <circle cx="54" cy="54" r="28" fill="none" stroke="#10171B" stroke-width="3"/>
+      <use href="#eosTicks" fill="#10171B"/>
+      <circle cx="54" cy="54" r="15.5" fill="none" stroke="#2695E3" stroke-width="10"/>
+      <use href="#heart" fill="#10171B" transform="translate(54 54) scale(.62) translate(-54 -54)"/>
+    </g>
+    <g id="D-mono">
+      <circle cx="54" cy="54" r="28" fill="none" stroke="#000" stroke-width="3"/>
+      <use href="#eosTicks" fill="#000"/>
+      <circle cx="54" cy="54" r="15.5" fill="none" stroke="#000" stroke-width="10"/>
+      <use href="#heart" fill="#000" transform="translate(54 54) scale(.62) translate(-54 -54)"/>
+    </g>
+
+    <!-- E: Blue Field (whole icon in Blue Clan blue, white target, navy heart) -->
+    <g id="E">
+      <rect width="108" height="108" fill="#3495D8"/>
+      <circle cx="54" cy="54" r="28" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+      <use href="#eosTicks" fill="#FFFFFF"/>
+      <circle cx="54" cy="54" r="15.5" fill="none" stroke="#FFFFFF" stroke-width="10"/>
+      <use href="#heart" fill="#0E2238" transform="translate(54 54) scale(.62) translate(-54 -54)"/>
+    </g>
+    <g id="E-mono"><use href="#D-mono"/></g>
+
+    <!-- F: Night Target (charcoal, glowing blue ring, white dot: the original target, nothing added) -->
+    <g id="F">
+      <rect width="108" height="108" fill="#10171B"/>
+      <circle cx="54" cy="54" r="28" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+      <use href="#eosTicks" fill="#FFFFFF"/>
+      <circle cx="54" cy="54" r="15.5" fill="none" stroke="#2695E3" stroke-width="10"/>
+      <circle cx="54" cy="54" r="5" fill="#FFFFFF"/>
+    </g>
+    <g id="F-mono">
+      <circle cx="54" cy="54" r="28" fill="none" stroke="#000" stroke-width="3"/>
+      <use href="#eosTicks" fill="#000"/>
+      <circle cx="54" cy="54" r="15.5" fill="none" stroke="#000" stroke-width="10"/>
+      <circle cx="54" cy="54" r="5" fill="#000"/>
+    </g>
+  </defs>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+  const concepts = [
+    { id:'A', name:'Bullseye <span>Heart</span>',
+      text:'The closest sibling to Blue Clan Care: a full target instead of a C, with the heart as the bullseye. Navy background, white outer ring with the four ticks, Blue Clan blue inner ring. Reads clearly at small sizes.' },
+    { id:'B', name:'<span>Pulse</span>',
+      text:'The same target, with a heartbeat line running through the bullseye, so it says "heart-rate tracker" at a glance. The busiest of the three. The line needs to stay bold so it survives small sizes.' },
+    { id:'C', name:'Recovery <span>Arc</span>',
+      text:'Light version: navy outer ring with ticks on white. The blue ring becomes a score gauge (about three-quarters full, like a recovery score), and the black bullseye stays at the centre. Closest to the original Blue Clan target.' },
+    { id:'D', name:'Crosshair <span>Heart</span>',
+      text:'EOS.Blue\'s structure (thin crosshair ring, thick blue ring, white field) with Blue Clan Care\'s heart as the bullseye. Light and clean. It sits naturally next to the EOS.Blue and Blue Clan Care icons.' },
+    { id:'E', name:'Blue <span>Field</span>',
+      text:'The whole icon in Blue Clan blue with a white crosshair target and a navy heart, like the guides\' "white on blue" version. The boldest option on a home screen. It stands out among other apps.' },
+    { id:'F', name:'Night <span>Target</span>',
+      text:'Pure EOS.Blue target, reversed on charcoal, with a white bullseye: nothing added. The most "family" of all, and it suits the app\'s dark design. It says less about health, though.' },
+  ];
+  const art = (id, size, cls) => `<svg class="${cls||''}" width="${size}" height="${size}" viewBox="0 0 108 108"><use href="#${id}"/></svg>`;
+  // Adaptive icons are cropped to the inner 72/108 of the canvas: show that crop.
+  const crop = (id, size, cls) => `<svg class="${cls}" width="${size}" height="${size}" viewBox="18 18 72 72"><use href="#${id}"/></svg>`;
+  const mono = (id, size, fg, bg) => `<svg class="circle" width="${size}" height="${size}" viewBox="18 18 72 72" style="background:${bg}"><g style="filter:none"><use href="#${id}-mono" style="color:${fg}"/></g></svg>`;
+  document.getElementById('grid').innerHTML = concepts.map(c => `
+    <div class="card">
+      <h2>${c.id}. ${c.name}</h2>
+      <p>${c.text}</p>
+      <div class="row">
+        <div class="tile">${crop(c.id,132,'circle')}circle</div>
+        <div class="tile">${crop(c.id,132,'squircle')}rounded square</div>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <div class="phone"><div>${crop(c.id,56,'circle')}<div class="lbl">Target</div></div><div>${crop(c.id,40,'squircle')}<div class="lbl">small</div></div></div>
+        <div class="phone dark"><div>${crop(c.id,56,'circle')}<div class="lbl">Target</div></div>
+          <div class="tile" style="color:#ccd">${mono(c.id,56,'#000','#CFE3F5')}themed</div></div>
+      </div>
+    </div>`).join('');
+</script>
+</body>
+</html>
