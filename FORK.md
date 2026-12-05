@@ -22,6 +22,15 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   the strap.
 - **License:** PolyForm Noncommercial 1.0.0. Personal use and changes are fine. No selling or commercial use.
 
+## Priorities (2026-12-05)
+
+1. **Now:** make the app work well for Matt on his own phone and MG strap, and make it customizable.
+2. **Later, keep in mind while building:** Matt's children all have WHOOP bands and should eventually use the
+   app. NOOP is one person per phone, with no profiles and no sync, so each child needs their own install.
+   Their phones and strap models are not known yet. Avoid decisions that block this: distributing through the
+   fork's Releases page plus the update check, a neutral name/branding, and no Matt-specific hardcoding.
+   A possible later feature is a family view of the kids' summaries over the home network or by exported file.
+
 ## Every session (on any device)
 
 1. `git fetch origin` and `git pull --ff-only` (global rule), plus `git fetch upstream`. Report how many
