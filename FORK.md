@@ -46,7 +46,10 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   Bluetooth.
 - **Cloud:** the `Testing build (fork)` workflow (`fork-testing-build.yml`, manual run) builds every platform
   and publishes a rolling `testing-latest` prerelease on the fork's Releases page. The APK can be downloaded on
-  the phone from there.
+  the phone from there. Start it with `gh workflow run "Testing build (fork)" -R mattblueclan/noop --ref main`.
+- **Workflows disabled on the fork** (a GitHub setting, not in git): `Prune stale branches` (it deletes branches
+  on a schedule) and `Parity Governance CI` (it requires every change to land in both Swift and Kotlin, which
+  our Android-only changes won't). Turn them back on with `gh workflow enable`.
 - **GitHub CLI:** installed at `C:\Program Files\GitHub CLI\gh.exe`, signed in as `mattblueclan` with the
   `workflow` scope. On another device, install it with `winget install GitHub.cli` and have Matt run
   `gh auth login` himself.
@@ -55,7 +58,6 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 
 - [ ] Matt: finish Android Studio's first-launch setup and install SDK platforms 34 + 35.
 - [ ] Matt: turn on Developer options and USB debugging (later Wireless debugging) on the phone.
-- [ ] Matt: enable workflows on the fork if GitHub asks (Actions tab → "I understand my workflows").
 - [ ] First local build and install, then pair the MG strap and confirm live heart rate.
 - [ ] The in-app update check points at ryanbr: `android/.../update/UpdateCheck.kt` line 27 (`ENDPOINT`) and
       `Strand/System/UpdateChecker.swift` line 31. Point it at `mattblueclan/noop` once the fork publishes its
