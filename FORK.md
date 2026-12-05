@@ -160,6 +160,13 @@ Connect), WHOOP for activity.
 - **Tests:** `android/app/src/test/java/com/noop/ui/TargetForkTest.kt` covers the rename rules, the extra
   activities and the one-tap suggestions.
 
+## Oura for sleep (planned 2026-12-05)
+
+Matt wants the Oura ring as the sleep source while the WHOOP keeps activity. Nothing is built yet. The plan, the
+code findings behind it and the open questions are in [docs/fork/OURA_SLEEP_PLAN.md](docs/fork/OURA_SLEEP_PLAN.md).
+Short version: route Oura's sleep through Health Connect with a per-install "Sleep source" setting, because the app
+runs only one Bluetooth device at a time and Health Connect sleep currently only fills nights the strap missed.
+
 ## Every session (on any device)
 
 1. `git fetch origin` and `git pull --ff-only` (global rule), plus `git fetch upstream`. Report how many
@@ -172,7 +179,7 @@ Connect), WHOOP for activity.
   unless the upstream change is a fix he'd want. Build and test before pushing.
 - To keep merges easy: prefer adding new files over editing upstream files, keep edits to upstream files small
   and grouped, and don't reformat upstream code.
-- Our files that upstream doesn't have: `FORK.md`, `.claude/settings.json`, `Tools/fork/`, `branding/`,
+- Our files that upstream doesn't have: `FORK.md`, `docs/fork/`, `.claude/settings.json`, `Tools/fork/`, `branding/`,
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, and the one `@FORK.md`
