@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fork-only (Target) strings that upstream has no resource for. -->
+<resources>
+    <string name="target_metric_body_fat">Body Fat</string>
+</resources>

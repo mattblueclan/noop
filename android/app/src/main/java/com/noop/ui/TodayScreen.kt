@@ -1860,6 +1860,7 @@ fun TodayScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (selectedDayOffset == 0) TargetQuickStart(viewModel) // fork: one-tap starts (TargetQuickStart.kt)
+                            if (TARGET_TODAY_WORKOUTS) TargetTodayWorkouts(footer.recentWorkouts, selectedDay, selectedDayOffset == 0) { selectedWorkoutRow = it } else // fork
                             TodayWorkoutsSection(footer.recentWorkouts, onSelect = { selectedWorkoutRow = it })
                         }
                         // HEART RATE, the live HR thread / trend card. #991: header + card in a Column.
@@ -6170,6 +6171,7 @@ private fun MetricGrid(
                 spark = w.skinTemp,
             )
         },
+        KeyMetric.BODY_FAT to rememberTargetBodyFat().let { pct -> KeyTileData(stringResource(R.string.target_metric_body_fat), pct?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: NO_DATA, if (pct != null) "%" else "", Palette.accent, null) }, // fork
     )
 
     // Resolve the enabled tiles to their descriptors (keeping the metric for the tap mapping), dropping
@@ -6191,6 +6193,7 @@ private fun MetricGrid(
         KeyMetric.STEPS -> if (stepsOpenCalibration) onOpenStepsCalibration else ({ onOpenMetric("steps_est") })
         KeyMetric.CALORIES -> ({ onOpenMetric("active_kcal") })
         KeyMetric.WEIGHT -> null
+        KeyMetric.BODY_FAT -> null // fork
         // Same "skin" vital_detail key `dashboardCardMetricKey(DashboardCard.SKIN_TEMP)` already routes
         // to — confirmed a working destination there, so this tile opens the SAME screen "Your Cards"
         // already does, not a new/unverified route.
@@ -6292,6 +6295,7 @@ private fun keyMetricIcon(metric: KeyMetric): ImageVector = when (metric) {
     KeyMetric.CALORIES -> Icons.Filled.LocalFireDepartment
     // Same glyph the sibling "Your Cards" tile (DashboardCard.SKIN_TEMP) already uses.
     KeyMetric.SKIN_TEMP -> Icons.Filled.Thermostat
+    KeyMetric.BODY_FAT -> Icons.Filled.MonitorWeight // fork
 }
 
 /**
