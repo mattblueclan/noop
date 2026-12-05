@@ -110,11 +110,17 @@ Connect), WHOOP for activity.
   and Cleaning; `ExerciseTypes.EXTRA` appends it with one `// fork` line. The last two match WHOOP's own
   export names so imported history and new sessions group together.
 - **One-tap starts:** `android/.../ui/TargetQuickStart.kt`, shown at the top of Today's Workouts section (one
-  `// fork` line in `TodayScreen.kt`). Two grids of up to 6 each: "Start Activity…" (sports, sauna, chores) and
+  `// fork` line in `TodayScreen.kt`). Two grids of up to 5 picks each, plus "Select…": "Start Activity…" (sports, sauna, chores) and
   "Start Workout…" (gym/cardio/fitness, `QuickStartKind.WORKOUT_NAMES`). A tap starts the session and opens the
   live screen. Each "Edit" saves its own list (prefs `target.quickStart` and `target.quickStartWorkouts`); before
   that a grid shows the most-logged sports of its kind from the last year, topped up from a starter set, so each
   install (kids too) starts sensible. Nothing is hard-coded to Matt.
+- **Today layout polish (2026-12-05):** `TARGET_JOIN_METRICS` drops the Key Metrics header and pulls the tiles up to
+  8dp under the hero card (`Modifier.targetPullUp`), so the rings and tiles read as one block; "Edit metrics" and
+  "Arrange sections" now live in the header's sliders menu. `TARGET_HIDE_HERO_SOURCE` removes the clipped "WHOOP"
+  badge on the hero card. Target's own sections keep a 24dp rhythm (`TARGET_SECTION_GAP`) with 8dp from header to
+  content; the grids' Edit is a compact link, because a TextButton's 48dp height threw the headers off. Each Start grid
+  holds 5 picks (`QuickStartPrefs.MAX`) plus a fixed bottom-right "Select…" tile that opens the full list of its kind.
 - **Today's Workouts (2026-12-05):** `TargetTodayWorkouts.kt` replaces upstream's 14-day "Latest Workouts" cards
   (`TARGET_TODAY_WORKOUTS`, one `// fork` line in `TodayScreen.kt`) with compact one-line rows for the day on
   screen only (sport, time, duration, kcal; rename rules applied; tap opens the workout detail).

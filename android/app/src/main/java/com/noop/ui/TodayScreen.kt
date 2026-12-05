@@ -1435,7 +1435,7 @@ fun TodayScreen(
                 onQuickActions = onQuickActions,
                 onOpenSettings = onOpenSettings,
                 onOpenDevices = onOpenDevices,
-                brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, humanDate) { showLayoutEditor = true } }) else null, // fork
+                brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, humanDate, onEditMetrics = if (TARGET_JOIN_METRICS) ({ showMetricsEditor = true }) else null) { showLayoutEditor = true } }) else null, // fork
             )
             // WORDMARK (iOS LiquidWordmark parity): a subtle centred "N O O P" @ ~50% opacity, with a
             // tap easter egg. Still shares its row with the customization control, as #486 intended,
@@ -1715,7 +1715,7 @@ fun TodayScreen(
                                     lastScoredCharge = lastScoredCharge,
                                     effortScale = effortScale,
                                     liveTodayStrain = if (selectedDayOffset == 0) liveTodayStrain else null,
-                                    heroSourceLabel = heroSourceLabel,
+                                    heroSourceLabel = if (TARGET_HIDE_HERO_SOURCE) null else heroSourceLabel, // fork
                                     onScoreInfo = openGuide,
                                     onChargeTap = { showChargeBreakdown = true },
                                     // #1164: today's Rest is provisional while the strap has banked records
@@ -1791,10 +1791,10 @@ fun TodayScreen(
                         // LazyColumn items; merged into ONE (a section must be a single keyed item for the
                         // drag), spaced by the scaffold's 12dp row gap so the rhythm is pixel-identical.
                         TodaySection.KEY_METRICS -> Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().then(if (TARGET_JOIN_METRICS) Modifier.targetPullUp(TODAY_ROW_GAP - 8.dp) else Modifier), // fork
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.Top) {
+                            if (!TARGET_JOIN_METRICS) Row(verticalAlignment = Alignment.Top) { // fork
                                 Box(modifier = Modifier.weight(1f)) {
                                     // The label names the window the DETAILED tiles graph, so it is only honest while they are
                                     // drawn: with the trend graphs off (the default) nothing in this section renders a

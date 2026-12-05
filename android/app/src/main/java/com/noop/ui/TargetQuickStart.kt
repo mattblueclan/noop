@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.HotTub
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.Yard
 import androidx.compose.material3.AlertDialog
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,7 +87,8 @@ enum class QuickStartKind(val key: String, val title: String, val noun: String, 
 }
 
 object QuickStartPrefs {
-    const val MAX = 6
+    /** Five picks per grid; the sixth slot is always the "Select…" tile for the full list. */
+    const val MAX = 5
 
     /** The user's saved list for [kind], or null when they have never edited it. */
     fun saved(context: Context, kind: QuickStartKind): List<String>? =
@@ -186,7 +189,8 @@ fun TargetQuickStart(vm: AppViewModel) {
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+    // Top padding tops the list's row gap up to the section gap; the two grids sit a section gap apart.
+    Column(Modifier.padding(top = TARGET_SECTION_GAP - TODAY_ROW_GAP), verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
         active?.let { w ->
             QuickStartTile(
                 label = "${quickStartLabel(w.sport.name)} in progress. Tap to open",
@@ -197,7 +201,7 @@ fun TargetQuickStart(vm: AppViewModel) {
             )
         }
         QuickStartGrid(QuickStartKind.ACTIVITY, workouts, active?.sport?.name) { start(it) }
-        Spacer(Modifier.size(Metrics.space4))
+        Spacer(Modifier.size(TARGET_SECTION_GAP - Metrics.space8 * 2))
         QuickStartGrid(QuickStartKind.WORKOUT, workouts, active?.sport?.name) { start(it) }
     }
 
@@ -219,11 +223,20 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
     var revision by remember { mutableStateOf(0) }
     val sports = remember(workouts, revision) { QuickStartPrefs.resolve(context, workouts, kind) }
     var editing by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(kind.title, style = NoopType.headline, color = Palette.textPrimary)
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { editing = true }) {
+        // A compact link rather than a TextButton: the button's 48dp touch height made this header row
+        // taller than every other section header and threw off the spacing.
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(Metrics.cornerSm))
+                .clickable(onClickLabel = "Edit ${kind.noun}") { editing = true }
+                .padding(horizontal = Metrics.space6, vertical = Metrics.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Metrics.space4))
             Text("Edit", style = NoopType.subhead, color = Palette.accent)
@@ -244,11 +257,12 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
                 onClick = { start(sport) },
             )
         }
-        // An odd count leaves a gap so the last tile keeps half width like the rest.
-        if (sports.size % 2 == 1) Spacer(Modifier.weight(1f))
-        if (sports.isEmpty()) {
-            QuickStartTile("Add ${kind.noun}", Icons.Filled.Add, false, Modifier.weight(1f)) { editing = true }
-        }
+        // "Select…" is always the bottom-right tile: with an even number of picks, a gap fills the left.
+        if (sports.size % 2 == 0) Spacer(Modifier.weight(1f))
+        QuickStartTile("Select…", Icons.Filled.Search, false, Modifier.weight(1f)) { picking = true }
+    }
+    if (picking) {
+        QuickStartPicker(kind, onDismiss = { picking = false }, onPick = { picking = false; start(it) })
     }
     if (editing) {
         QuickStartEditor(
@@ -289,6 +303,40 @@ private fun QuickStartTile(
         val longWord = label.split(' ').any { it.length > 11 }
         Text(label, style = if (longWord) NoopType.subhead else NoopType.body, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** The "Select…" tile's list: every sport of [kind], searchable; a tap starts that one. */
+@Composable
+private fun QuickStartPicker(kind: QuickStartKind, onDismiss: () -> Unit, onPick: (Sport) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val all = WorkoutSport.all.filter { kind.accepts(it) && it.name.contains(query, ignoreCase = true) }
+    val scroll = rememberScrollState()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(kind.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    label = { Text("Search") }, modifier = Modifier.fillMaxWidth(),
+                )
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(scroll)) {
+                    all.forEach { sport ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onPick(sport) }.padding(vertical = Metrics.space10),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(quickStartIcon(sport.name), contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(Metrics.space12))
+                            Text(sport.name, style = NoopType.body, color = Palette.textPrimary)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /** Pick and order the grid's activities: checked ones show, in the order they were checked. */

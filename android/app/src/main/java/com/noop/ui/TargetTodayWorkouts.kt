@@ -50,7 +50,12 @@ fun TargetTodayWorkouts(recent: List<WorkoutRow>, day: LocalDate, isToday: Boole
     }
     val timeFmt = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(zone) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+    // Sits under the Start grids (8dp apart in their column) and above Data sources (the list's row gap):
+    // pad both sides up to the section gap.
+    Column(
+        Modifier.padding(top = TARGET_SECTION_GAP - Metrics.space8, bottom = TARGET_SECTION_GAP - TODAY_ROW_GAP),
+        verticalArrangement = Arrangement.spacedBy(Metrics.space8),
+    ) {
         Text(if (isToday) "Today's Workouts" else "Workouts", style = NoopType.headline, color = Palette.textPrimary)
         if (rows.isEmpty()) {
             Text(

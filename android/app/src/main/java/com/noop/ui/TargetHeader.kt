@@ -10,6 +10,7 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.InlineTextContent
@@ -30,7 +31,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.layout
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +67,31 @@ const val TARGET_HIDE_SYNC_CHIP = true
  *  inbox and shortcuts to other screens; the screens are also on the More tab. */
 const val TARGET_HIDE_QUICK_ADD = true
 
+/** Today switch (2026-12-05): true drops the "Key Metrics" header and pulls the tiles up under the
+ *  Recovery / Strain / Sleep card, so all the day's numbers read as one block. Editing the tiles moves
+ *  to the header's sliders button ("Edit metrics"). */
+const val TARGET_JOIN_METRICS = true
+
+/** Today switch (2026-12-05): true hides the small source badge ("WHOOP") clipped onto the hero card's top
+ *  edge. Data sources at the bottom of Today still names every source. */
+const val TARGET_HIDE_HERO_SOURCE = true
+
+/** Today's section rhythm for Target's own sections: 24dp between sections, 8dp from a header to its
+ *  content. The screen's list already puts [TODAY_ROW_GAP] between items. */
+val TARGET_SECTION_GAP = 24.dp
+val TODAY_ROW_GAP = 12.dp
+
+/**
+ * Lays the content out [by] higher than its slot and reports a height [by] shorter, so the gap above it
+ * shrinks without negative padding (which Compose forbids). Used to close the list's row gap between the
+ * hero card and the Key Metrics tiles down to the tiles' own 8dp.
+ */
+fun Modifier.targetPullUp(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val px = by.roundToPx()
+    layout(placeable.width, (placeable.height - px).coerceAtLeast(0)) { placeable.place(0, -px) }
+}
+
 /**
  * Fork-only (Target): the Today header's title block. On the current day it shows the live Target mark
  * beside "Target"; on a past day it shows that day's name instead ("Yesterday", "Tuesday"), so it is
@@ -69,7 +101,8 @@ const val TARGET_HIDE_QUICK_ADD = true
  * Plugged into LiquidTodayHeader's `brand` slot from TodayScreen (two `// fork` lines there).
  */
 @Composable
-fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onCustomize: () -> Unit) {
+fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onEditMetrics: (() -> Unit)? = null, onCustomize: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
     val skyShadow = Shadow(color = Color.Black.copy(alpha = 0.4f), offset = Offset(0f, 1f), blurRadius = 10f)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -103,11 +136,26 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onC
                 modifier = Modifier.weight(1f, fill = false),
             )
             Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = "Arrange Today", onClick = onCustomize),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Filled.Tune, contentDescription = "Arrange Today", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+            Box {
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).clickable(
+                        onClickLabel = "Customise Today",
+                        onClick = { if (onEditMetrics != null) menuOpen = true else onCustomize() },
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.Tune, contentDescription = "Customise Today", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(Palette.surfaceRaised)) {
+                    DropdownMenuItem(
+                        text = { Text("Edit metrics", style = NoopType.body, color = Palette.textPrimary) },
+                        onClick = { menuOpen = false; onEditMetrics?.invoke() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Arrange sections", style = NoopType.body, color = Palette.textPrimary) },
+                        onClick = { menuOpen = false; onCustomize() },
+                    )
+                }
             }
         }
     }
