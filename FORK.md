@@ -42,8 +42,14 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - **Local:** Android Studio, installed at `C:\Program Files\Android\Android Studio`. Open the `android/` folder.
   It needs JDK 17 (bundled with Android Studio) and SDK platforms 34 **and** 35. The README says 34, but
   `compileSdk` is 35. Run variant `fullDebug`; it installs as `com.noop.whoop.debug`, alongside any release
-  build. Command line: `android\gradlew.bat assembleFullDebug`. Use a real phone, because the emulator has no
-  Bluetooth.
+  build. Use a real phone, because the emulator has no Bluetooth.
+- **Command-line build (what Claude uses):** Android Studio's bundled Java is 25, which Gradle 8.7 can't run
+  on, so use Temurin 17 (`winget install EclipseAdoptium.Temurin.17.JDK`), installed at
+  `C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot`. Set `JAVA_HOME` to it, then in `android/` run
+  `.\gradlew.bat assembleFullDebug`. The APK is `android\app\build\outputs\apk\full\debug\app-full-debug.apk`.
+  Install it with `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe install -r <apk>`. `android/local.properties`
+  (git-ignored) holds `sdk.dir=C:/Users/mattg/AppData/Local/Android/Sdk`; each device needs its own copy.
+  The first build takes about 5.5 minutes.
 - **Cloud:** the `Testing build (fork)` workflow (`fork-testing-build.yml`, manual run) builds every platform
   and publishes a rolling `testing-latest` prerelease on the fork's Releases page. The APK can be downloaded on
   the phone from there. Start it with `gh workflow run "Testing build (fork)" -R mattblueclan/noop --ref main`.
@@ -56,9 +62,12 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 
 ## Pending
 
-- [ ] Matt: finish Android Studio's first-launch setup and install SDK platforms 34 + 35.
-- [ ] Matt: turn on Developer options and USB debugging (later Wireless debugging) on the phone.
-- [ ] First local build and install, then pair the MG strap and confirm live heart rate.
+- [x] Android Studio set up; phone (Android) authorized for USB debugging; first `fullDebug` build installed
+      2026-12-05.
+- [ ] Import Matt's WHOOP history (export Feb 2022 to Dec 2026, pushed to the phone's Downloads as
+      `whoop-export.zip`; never commit it): Data Sources → import WHOOP export.
+- [ ] Pair the MG strap and confirm live heart rate. Matt uninstalled the official WHOOP app on 2026-12-05.
+- [ ] Set up Wireless debugging so installs work without the cable.
 - [ ] The in-app update check points at ryanbr: `android/.../update/UpdateCheck.kt` line 27 (`ENDPOINT`) and
       `Strand/System/UpdateChecker.swift` line 31. Point it at `mattblueclan/noop` once the fork publishes its
       own releases.
