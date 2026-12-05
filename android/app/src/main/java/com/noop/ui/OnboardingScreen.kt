@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import androidx.compose.ui.text.font.FontWeight // fork
+
 import com.noop.R
 import androidx.compose.ui.res.stringResource
 import android.Manifest
@@ -248,7 +250,7 @@ private fun OnboardingTopBar(page: Int, total: Int, progress: Float) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Overline("TARGET", color = Palette.accent)
+            TargetWordmark(NoopType.overline.copy(fontWeight = FontWeight.Bold), Palette.accent) // fork
             Spacer(Modifier.weight(1f))
             Text(uiString(R.string.l10n_onboarding_screen_page_total_50b38f9a, page, total), style = NoopType.captionNumber, color = Palette.textTertiary)
         }

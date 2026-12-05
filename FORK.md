@@ -75,8 +75,14 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - **Wordmark (2026-12-05):** concept B from `branding/wordmark-concepts.html`: "TARGET" in bold capitals with the
   "A" drawn as the Blue Clan archer's arrowhead (solid point, notched base, no crossbar). `TargetWordmark()` in
   `TargetHeader.kt` draws it as text plus an inline arrowhead, so it scales with any font size. Used in the Today
-  header (white) and Settings → About (navy with a blue arrowhead). Other "TARGET" spots (onboarding overline, PDF
-  report, the Components.kt wordmark) are still plain text.
+  header (white), Settings → About (navy, blue arrowhead), the onboarding overline, the recovery ring's micro mark
+  (`Components.kt`) and the PDF trends report (`TargetPdfWordmark.kt`, android.graphics). The heartbeat honours
+  battery saver through `rememberPoseStill()` (`PoseStillCoverageTest` requires it).
+- **Score names (2026-12-05):** Matt wants WHOOP's names: upstream's Charge / Effort / Rest read as Recovery / Strain
+  / Sleep. `rebrand.mjs` does it (`SCORE_RULES`) in the English `res/values` strings and in Kotlin literals under
+  `com/noop/ui` and `com/noop/widget`, so it re-applies after every upstream merge like the Target rename. Left alone:
+  battery wording ("Charge it/your/before"), interval rest (`IntervalsScreen`), "Rest HR", the changelog, analytics,
+  logs and stored keys. Translations (values-de etc.) still say Charge/Effort/Rest.
 - **Today header (2026-12-05):** `android/.../ui/TargetHeader.kt`. The live Target mark plus the wordmark replace the
   "Today" title on the current day; a past day shows its name ("Yesterday"). The date sits underneath with the
   Arrange button. The centred spaced-out wordmark row is switched off (`TARGET_BRAND_HEADER`); its reconnect

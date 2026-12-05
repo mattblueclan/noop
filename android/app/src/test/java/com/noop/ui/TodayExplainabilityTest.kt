@@ -142,7 +142,7 @@ class TodayExplainabilityTest {
             todayRecovery = null, calibratingNights = n,
             carriedDay = day(lastNight, recovery = 65.0), today = anchor,
         )
-        assertTrue("an empty Charge window must calibrate, not carry", state is ScoreState.Calibrating)
+        assertTrue("an empty Recovery window must calibrate, not carry", state is ScoreState.Calibrating)
         assertEquals(ScoreState.Calibrating(Baselines.minNightsSeed), state)
         assertEquals(R.string.score_state_title_calibrating, state.titleRes)
     }

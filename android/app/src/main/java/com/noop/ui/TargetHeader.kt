@@ -112,7 +112,7 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onC
  * arrowhead so the glyph matches its neighbours on the sky.
  */
 @Composable
-fun TargetWordmark(style: TextStyle, color: Color, accent: Color = color) {
+fun TargetWordmark(style: TextStyle, color: Color, accent: Color = color, modifier: Modifier = Modifier) {
     val text = buildAnnotatedString {
         append("T")
         appendInlineContent("arrowA", "A")
@@ -142,6 +142,7 @@ fun TargetWordmark(style: TextStyle, color: Color, accent: Color = color) {
         style = style.copy(letterSpacing = 0.04.em),
         color = color,
         maxLines = 1,
+        modifier = modifier,
         inlineContent = mapOf("arrowA" to arrow),
     )
 }
@@ -157,7 +158,9 @@ fun TargetLiveMark(vm: AppViewModel, size: Dp) {
     val live by vm.live.collectAsStateWithLifecycle()
     val bpm = live.heartRate?.takeIf { live.connected && it in 30..220 }
     val dim by animateFloatAsState(if (bpm != null) 1f else 0.55f, tween(400, easing = FastOutSlowInEasing), label = "markDim")
-    val beat = if (bpm == null) 0f else {
+    // Battery saver / "Remove animations" (#909): hold the mark still, as every idle loop in the app does.
+    val poseStill = rememberPoseStill()
+    val beat = if (bpm == null || poseStill) 0f else {
         val bucket = (bpm / 4) * 4
         key(bucket) {
             val period = (60_000 / bucket.coerceAtLeast(30))

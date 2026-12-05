@@ -22,8 +22,31 @@ const WORD = /\bNOOP\b|\bNoop\b/g;
 
 const rebrandText = s => s.replace(WORD, 'Target');
 
+// ---- Score names (decided 2026-12-05): upstream's Charge / Effort / Rest read as WHOOP's own
+// Recovery / Strain / Sleep. Applied to the English strings (res/values/, not translations) and to
+// Kotlin literals under com/noop/ui and com/noop/widget only, so analytics, logs and stored keys keep
+// their words. Battery wording ("Charge it", "Charge your WHOOP"), interval rest, "Rest HR" and the
+// changelog's history are left alone.
+const SCORE_RULES = [
+  [/\bCHARGE\b/g, 'RECOVERY'], [/\bEFFORT\b/g, 'STRAIN'], [/\bREST\b/g, 'SLEEP'],
+  [/\bCharge\b(?! (?:it|your|before)\b)/g, 'Recovery'], [/\bEffort\b/g, 'Strain'],
+  [/\bRest\b(?! (?:HR|up)\b)/g, 'Sleep'],
+  // "Rest and Sleep" style pairs collapse once both read Sleep.
+  [/, Sleep( and| or) Sleep\b/g, '$1 Sleep'], [/\bSleep( and| or) Sleep\b/g, 'Sleep'], [/\bSleep, Sleep\b/g, 'Sleep'],
+];
+const scoreText = s => SCORE_RULES.reduce((t, [re, to]) => t.replace(re, to), s);
+const norm = f => f.replace(/\\/g, '/');
+const scoreKotlin = f => /\/com\/noop\/(ui|widget)\//.test(norm(f)) && !/\/(AppChangelog|IntervalsScreen|HeaderBatteryDisplayOracleTest)\.kt$/.test(norm(f));
+const scoreXml = f => /\/res\/values\/[^/]+\.xml$/.test(norm(f));
+const SCORE_SKIP_KEYS = /app_changelog|intervals_screen|rest_hr/;
+function scoreStrings(src) {
+  return src.replace(/(<string\s+name="([^"]+)"[^>]*>)([\s\S]*?)(<\/string>)/g,
+    (m, open, name, body, close) => SCORE_SKIP_KEYS.test(name) ? m : open + scoreText(body) + close);
+}
+
 // ---- Kotlin: rewrite only string-literal text ----
-export function rebrandKotlin(src) {
+export function rebrandKotlin(src, scores = false) {
+  const rebrandText = scores ? s => scoreText(s.replace(WORD, 'Target')) : s => s.replace(WORD, 'Target');
   let out = '', i = 0;
   const n = src.length;
   const peek = (k = 0) => src[i + k];
@@ -107,8 +130,8 @@ export function rebrandXml(src) {
 
 export function rebrand(file, text) {
   const ext = extname(file);
-  if (ext === '.kt') return rebrandKotlin(text);
-  if (ext === '.xml') return rebrandXml(text);
+  if (ext === '.kt') return rebrandKotlin(text, scoreKotlin(file));
+  if (ext === '.xml') return scoreXml(file) ? scoreStrings(rebrandXml(text)) : rebrandXml(text);
   return text;
 }
 

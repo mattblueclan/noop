@@ -896,6 +896,7 @@ fun BevelGauge(
             val numberSp = diameter.value * 0.30f
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // Micro ALL-CAPS NOOP wordmark above the number (RecoveryRing brand glyph).
+                if (wordmark == "TARGET") TargetWordmark(NoopType.overline.copy(fontSize = (numberSp * 0.16f).sp, fontWeight = FontWeight.Bold), Palette.gold, modifier = Modifier.padding(bottom = 1.dp)) else // fork
                 if (wordmark != null) {
                     Text(
                         text = wordmark.uppercase(),

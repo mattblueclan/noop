@@ -31,19 +31,19 @@ class HeroRingMetricKeyTest {
 
     @Test fun chargeOpensTheRecoveryDetail() {
         assertEquals("recovery", HERO_CHARGE_METRIC_KEY)
-        assertTrue("the Charge trend link's key must be one VitalDetailScreen resolves",
+        assertTrue("the Recovery trend link's key must be one VitalDetailScreen resolves",
             HERO_CHARGE_METRIC_KEY in supportedDetailKeys)
     }
 
     @Test fun effortRingOpensTheEffortDetail() {
         assertEquals("strain", HERO_EFFORT_METRIC_KEY)
-        assertTrue("the Effort ring's key must be one VitalDetailScreen resolves",
+        assertTrue("the Strain ring's key must be one VitalDetailScreen resolves",
             HERO_EFFORT_METRIC_KEY in supportedDetailKeys)
     }
 
     @Test fun restRingOpensTheRestDetail() {
         assertEquals("rest", HERO_REST_METRIC_KEY)
-        assertTrue("the Rest ring's key must be one VitalDetailScreen resolves",
+        assertTrue("the Sleep ring's key must be one VitalDetailScreen resolves",
             HERO_REST_METRIC_KEY in supportedDetailKeys)
     }
 
