@@ -175,7 +175,13 @@ private val targetSkyDark: List<LiquidSkyStop> = run {
  * Ring and line use the theme's primary text colour so the mark reads on light and dark.
  */
 @Composable
-fun TargetMark(size: Dp = 22.dp, ringColor: Color = Palette.textPrimary, blue: Color = TargetBrand.blue) {
+fun TargetMark(
+    size: Dp = 22.dp,
+    ringColor: Color = Palette.textPrimary,
+    blue: Color = TargetBrand.blue,
+    /** 0..1: how far into a heartbeat the live mark is (0 = at rest). Spikes the pulse taller and bolder. */
+    beat: Float = 0f,
+) {
     Canvas(modifier = Modifier.size(size)) {
         val u = this.size.minDimension / 60f            // 60 grid units across (24..84)
         fun p(x: Float, y: Float) = Offset((x - 24f) * u, (y - 24f) * u)
@@ -202,8 +208,12 @@ fun TargetMark(size: Dp = 22.dp, ringColor: Color = Palette.textPrimary, blue: C
         ring(17f, 6.5f, blue, listOf(0f to inner, 180f to inner))
         val pulse = Path().apply {
             val pts = listOf(24f to 54f, 42f to 54f, 45.5f to 47f, 50.5f to 62f, 55.5f to 43f, 60f to 59f, 63f to 54f, 84f to 54f)
-            pts.forEachIndexed { i, (x, y) -> val o = p(x, y); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+            val amp = 1f + 0.35f * beat
+            pts.forEachIndexed { i, (x, y) ->
+                val o = p(x, 54f + (y - 54f) * amp)
+                if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y)
+            }
         }
-        drawPath(pulse, ringColor, style = Stroke(width = 3.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(pulse, ringColor, style = Stroke(width = 3.4f * (1f + 0.4f * beat) * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }

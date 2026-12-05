@@ -1435,6 +1435,7 @@ fun TodayScreen(
                 onQuickActions = onQuickActions,
                 onOpenSettings = onOpenSettings,
                 onOpenDevices = onOpenDevices,
+                brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, humanDate) { showLayoutEditor = true } }) else null, // fork
             )
             // WORDMARK (iOS LiquidWordmark parity): a subtle centred "N O O P" @ ~50% opacity, with a
             // tap easter egg. Still shares its row with the customization control, as #486 intended,
@@ -1451,7 +1452,7 @@ fun TodayScreen(
             // control exactly, so the wordmark stays optically centred while owning the space BETWEEN them.
             // Overlap is now unexpressible at any label width, in any locale, because the two occupy
             // different slots rather than the same one.
-            Row(
+            if (!TARGET_BRAND_HEADER) Row( // fork: Target's header title replaces this row (TargetHeader.kt)
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -2579,6 +2580,7 @@ private fun LiquidTodayHeader(
     onOpenSettings: () -> Unit,
     onOpenDevices: () -> Unit,
     modifier: Modifier = Modifier,
+    brand: (@Composable () -> Unit)? = null, // fork: Target's title block (TargetHeader.kt)
 ) {
     var showPicker by remember { mutableStateOf(false) }
     if (showPicker) {
@@ -2633,6 +2635,7 @@ private fun LiquidTodayHeader(
                 .semantics { contentDescription = uiString(R.string.l10n_today_screen_daytitle_humandate_tap_to_pick_a_7e12ce96, dayTitle, humanDate) },
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            if (brand != null) brand() else { // fork
             Text(
                 dayTitle,
                 // ~28sp Bold rounded, matching iOS `StrandFont.rounded(28)`. A soft shadow so it reads on the
@@ -2650,6 +2653,7 @@ private fun LiquidTodayHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            } // fork
         }
 
         // RIGHT: the controls, in order — [sync chip] · avatar · + · battery ring. Each ~36dp, 8dp apart.

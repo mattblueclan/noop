@@ -1,0 +1,125 @@
+package com.noop.ui
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+/** Header layout switch: true = the brand title replaces Today's centred spaced-out wordmark row. */
+const val TARGET_BRAND_HEADER = true
+
+/**
+ * Fork-only (Target): the Today header's title block. On the current day it shows the live Target mark
+ * beside "Target"; on a past day it shows that day's name instead ("Yesterday", "Tuesday"), so it is
+ * always clear which day is on screen. The date line sits underneath with the Arrange (customise
+ * layout) button at its end, which used to share the now-removed wordmark row.
+ *
+ * Plugged into LiquidTodayHeader's `brand` slot from TodayScreen (two `// fork` lines there).
+ */
+@Composable
+fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onCustomize: () -> Unit) {
+    val skyShadow = Shadow(color = Color.Black.copy(alpha = 0.4f), offset = Offset(0f, 1f), blurRadius = 10f)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (pastDayTitle == null) {
+                TargetLiveMark(vm, size = 30.dp)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(
+                pastDayTitle ?: "Target",
+                style = NoopType.number(28f, weight = FontWeight.Bold).copy(shadow = skyShadow),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                date,
+                style = NoopType.caption.copy(shadow = skyShadow.copy(blurRadius = 8f)),
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier.size(28.dp).clip(CircleShape).clickable(onClickLabel = "Arrange Today", onClick = onCustomize),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Tune, contentDescription = "Arrange Today", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The Target mark with a live heartbeat: while the strap streams heart rate, the pulse line spikes once
+ * per beat at the measured rate. With no live heart rate it holds still and dims, which doubles as an
+ * at-a-glance "strap connected?" signal. The rate is bucketed to 4 bpm so small wobbles don't restart
+ * the animation.
+ */
+@Composable
+fun TargetLiveMark(vm: AppViewModel, size: Dp) {
+    val live by vm.live.collectAsStateWithLifecycle()
+    val bpm = live.heartRate?.takeIf { live.connected && it in 30..220 }
+    val dim by animateFloatAsState(if (bpm != null) 1f else 0.55f, tween(400, easing = FastOutSlowInEasing), label = "markDim")
+    val beat = if (bpm == null) 0f else {
+        val bucket = (bpm / 4) * 4
+        key(bucket) {
+            val period = (60_000 / bucket.coerceAtLeast(30))
+            val t = rememberInfiniteTransition(label = "heartbeat")
+            val v by t.animateFloat(
+                initialValue = 0f, targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    keyframes {
+                        durationMillis = period
+                        0f at 0 using LinearEasing
+                        1f at (period * 0.08f).toInt() using FastOutSlowInEasing
+                        0f at (period * 0.35f).toInt() using LinearEasing
+                        0f at period
+                    },
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "beat",
+            )
+            v
+        }
+    }
+    Box(Modifier.alpha(dim)) {
+        TargetMark(size = size, ringColor = Color.White, beat = beat)
+    }
+}

@@ -72,6 +72,12 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   still shorten with "…" when the header chips need the room; that is upstream's intended behaviour. Chart
   axis labels (`Charts.kt`) and the PDF report (`TrendsReport.kt`) still draw with Android's system font
   through `android.graphics.Typeface`.
+- **Today header (2026-12-05):** `android/.../ui/TargetHeader.kt`. The live Target mark plus "Target" replace the
+  "Today" title on the current day; a past day shows its name ("Yesterday"). The date sits underneath with the
+  Arrange button. The centred spaced-out wordmark row is switched off (`TARGET_BRAND_HEADER`); its reconnect
+  button is covered by the header's sync chip. The mark's pulse beats at the live heart rate and dims when no
+  live HR arrives. `TodayScreen.kt` edits: a `brand` slot parameter on `LiquidTodayHeader` (3 lines), the
+  call-site line, and the `if (!TARGET_BRAND_HEADER)` on the wordmark row.
 - **Screens checked on the phone (2026-12-05, dark theme):** Today, Trends, Sleep, Coach, More. Light theme
   not checked yet.
 - **Not done yet:** the accent picker still labels the
