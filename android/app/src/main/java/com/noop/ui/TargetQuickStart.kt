@@ -242,13 +242,15 @@ private fun QuickStartTile(
             .background(if (highlighted) Palette.accent else Palette.surfaceRaised, shape)
             .border(1.dp, if (highlighted) Palette.accent else Palette.hairline, shape)
             .clickable(onClickLabel = label, onClick = onClick)
-            .padding(horizontal = Metrics.space12, vertical = Metrics.space10),
+            .padding(horizontal = Metrics.space10, vertical = Metrics.space10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = if (highlighted) Palette.surfaceBase else Palette.textPrimary
         Icon(icon, contentDescription = null, tint = if (highlighted) ink else Palette.accent, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(Metrics.space10))
-        Text(label, style = NoopType.body, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(Metrics.space8))
+        // A single long word ("Weightlifting") would otherwise break mid-word on a half-width tile.
+        val longWord = label.split(' ').any { it.length > 11 }
+        Text(label, style = if (longWord) NoopType.subhead else NoopType.body, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
