@@ -101,6 +101,14 @@ Connect), WHOOP for activity.
   read-only, so nothing looks a renamed row up by its sport key). The database is never changed; removing a
   rule restores the name. Not in the `.noopbak` backup whitelist, so a restore doesn't carry the rules.
   Screens that read workouts straight from the database instead of `vm.workouts` still show the old name.
+- **Matt's phone settings (2026-12-05; on the phone, not in git):** rename rule Squash → Racquetball;
+  one-tap list Weightlifting, Racquetball, Pickleball, Tennis, Sauna, Hot tub, Yard work/Gardening,
+  Cleaning; Today order hero, workouts, keyMetrics first, with liveSession ("Start session", a beta
+  heart-rate coach that buzzes when you leave today's effort band), synthesis, heartRate, recoveryVitals,
+  yourCards and journal hidden; Key Metrics tiles effort, calories, steps, charge, weight. All reversible in
+  the app (Today's sliders button → Arrange; Key Metrics → Edit). They live in `shared_prefs/noop_prefs.xml`
+  (`today.sectionOrder`, `today.hiddenSections`, `today.keyMetrics`, `target.quickStart`,
+  `target.sportRenames`); Claude set the layout keys with `run-as` while the app was force-stopped.
 - **Tests:** `android/app/src/test/java/com/noop/ui/TargetForkTest.kt` covers the rename rules, the extra
   activities and the one-tap suggestions.
 
