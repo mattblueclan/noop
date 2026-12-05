@@ -139,7 +139,11 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - [x] MG strap paired 2026-12-05 with a real bond: heart rate, R-R intervals, skin temperature, motion, steps,
       sleep-state samples and battery were all flowing within the first hour. Matt uninstalled the official
       WHOOP app the same day.
-- [ ] Set up Wireless debugging so installs work without the cable.
+- [x] Wireless debugging paired with one of Matt's PCs on 2026-12-05 (`adb pair <ip:pairport> <code>`). adb
+      finds the phone again by itself over mDNS (`adb mdns services`) while both are on the same Wi-Fi; the
+      connect port changes whenever Wireless debugging restarts. If the cable is also plugged in, adb sees the
+      phone twice, so pass `-s <serial>` or unplug. Each PC needs its own pairing (Matt reads the code off the
+      phone: Developer options → Wireless debugging → Pair device with pairing code).
 - [ ] The in-app update check points at ryanbr: `android/.../update/UpdateCheck.kt` line 27 (`ENDPOINT`) and
       `Strand/System/UpdateChecker.swift` line 31. Point it at `mattblueclan/noop` once the fork publishes its
       own releases.
