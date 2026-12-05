@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fork-only (mattblueclan): the app is branded "Target". Lives in its own source set so upstream
+     merges never touch it. The fullDebug variant set beats src/debug ("NOOP Staging"). See FORK.md. -->
+<resources>
+    <string name="app_name">Target</string>
+</resources>

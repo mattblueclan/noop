@@ -31,6 +31,20 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
    fork's Releases page plus the update check, a neutral name/branding, and no Matt-specific hardcoding.
    A possible later feature is a family view of the kids' summaries over the home network or by exported file.
 
+## Branding (decided 2026-12-05)
+
+- **Name:** "Target". **App ID:** `com.mattblueclan.target` (the debug build adds `.debug`). The ID is the one
+  edited line in `android/app/build.gradle.kts`. The name lives in fork-only source sets so upstream merges
+  never touch it: `android/app/src/full/res/values*/strings.xml` (every language) and
+  `android/app/src/fullDebug/res/values/strings.xml`. The `fullDebug` set is needed because it beats
+  `src/debug`, which names debug builds "NOOP Staging".
+- **Brand family:** Matt's parent company is **Blue Clan**. Its mark is an archer drawing a bow over an archery
+  target: a black outer ring with four white crosshair ticks, a white ring, a blue ring (about `#3D94D1`), a
+  white ring, and a solid black centre. The Target icon should be a variation on that target that follows the
+  same theme. Matt is supplying two more brand icons for reference.
+- **Still NOOP-branded:** in-app text (about 340 Kotlin strings say "NOOP"), the colours, and the in-app logo.
+  Rebrand these step by step and keep the diffs small.
+
 ## Every session (on any device)
 
 1. `git fetch origin` and `git pull --ff-only` (global rule), plus `git fetch upstream`. Report how many
@@ -86,5 +100,7 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - [ ] The in-app update check points at ryanbr: `android/.../update/UpdateCheck.kt` line 27 (`ENDPOINT`) and
       `Strand/System/UpdateChecker.swift` line 31. Point it at `mattblueclan/noop` once the fork publishes its
       own releases.
-- [ ] Decide on a name, icon and app ID for "making it my own". Changing `applicationId` makes the app install
-      separately from upstream builds.
+- [x] Renamed to "Target" with app ID `com.mattblueclan.target` (2026-12-05). It's a separate app from the old
+      `com.noop.whoop.debug` install, so Matt re-imports the WHOOP zip and re-pairs the strap in Target.
+- [ ] Target launcher icon (adaptive and monochrome), a variation on the Blue Clan target. Waiting on Matt's
+      other two brand icons.

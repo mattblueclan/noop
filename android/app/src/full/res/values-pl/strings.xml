@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fork-only (mattblueclan): the app is branded "Target". Lives in its own source set so upstream
+     merges never touch it. See FORK.md. -->
+<resources>
+    <string name="app_name">Target</string>
+</resources>
