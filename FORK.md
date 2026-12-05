@@ -60,7 +60,7 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   canvas `#EAF4FB`, white cards, navy text, Deep Blue accent `#1F74B0`. Recovery stays red to green; Effort and
   Rest use the brand blues. `TargetMark()` in the same file draws the B2 mark in-app; `BrandMark()` in
   `AppRoot.kt` calls it (one added line).
-- **Not done yet:** the Montserrat font (it needs the font files downloaded); the accent picker still labels the
+- **Font:** Montserrat (Regular, Medium, SemiBold, Bold) in `android/app/src/main/res/font/`, from the official`n  JulietaUla/Montserrat repository, SIL Open Font License 1.1 (`branding/fonts/Montserrat-OFL.txt`). `NoopType.sans`n  in `Theme.kt` points at `TargetBrand.montserrat` (one edited line). Chart axis labels (`Charts.kt`) and the PDF`n  report (`TrendsReport.kt`) still draw with Android's system font through `android.graphics.Typeface`.`n- **Not done yet:** the accent picker still labels the
   default accent "Mint"; the iOS/macOS (Swift) side is untouched.
 
 ## Every session (on any device)

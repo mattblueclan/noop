@@ -467,7 +467,7 @@ object Metrics {
 object NoopType {
     // Helvetica Neue family — falls back to the platform grotesque (SansSerif) when
     // no res/font/helvetica_neue asset is bundled, per the v3 type spec.
-    private val sans = FontFamily.SansSerif
+    private val sans = TargetBrand.montserrat // fork: Target's brand font (TargetTheme.kt); was FontFamily.SansSerif
     private val monoFamily = FontFamily.Monospace
 
     /** Display 64–80 / Bold — the recovery ring number. Tight tracking (≈ -0.04em),

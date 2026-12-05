@@ -11,6 +11,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.noop.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.asin
@@ -38,6 +42,15 @@ object TargetBrand {
     val lightBlue = Color(0xFFEAF4FB)
     val eosBlue = Color(0xFF2695E3)
     val charcoal = Color(0xFF10171B)
+
+    /** Montserrat, the Blue Clan family's typeface (SIL Open Font License 1.1; see
+     *  branding/fonts/Montserrat-OFL.txt). Static weights in res/font; NoopType.sans points here. */
+    val montserrat = FontFamily(
+        Font(R.font.montserrat_regular, FontWeight.Normal),
+        Font(R.font.montserrat_medium, FontWeight.Medium),
+        Font(R.font.montserrat_semibold, FontWeight.SemiBold),
+        Font(R.font.montserrat_bold, FontWeight.Bold),
+    )
 }
 
 val DarkTokens: PaletteTokens = NoopDarkTokens.copy(
