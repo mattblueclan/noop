@@ -1378,7 +1378,7 @@ fun TodayScreen(
         // Sky-behind-cards fills the viewport so the transparent cards reveal the sky the whole way down.
         fullBleedBackground = screenBackdropFullBleed(showDayCycleBackground, skyBehindCards),
     ) {
-        item {
+        targetHeaderItem { TargetPinnedHeader(todayListState, screenBackdropSlot(showDayCycleBackground, skyBehindCards)) { // fork: pinned header (TargetPinnedHeader.kt)
         // LIQUID Today header (iOS LiquidTodayView.scene parity), a full structural rebuild to mirror the
         // iOS liquid Today element-for-element (NOT the old numeric-date + recording-light + bell header):
         //   LEFT  — a tappable title block: the big rounded-bold day title ("Today" / "Yesterday" / the
@@ -1501,7 +1501,7 @@ fun TodayScreen(
                 )
             }
         }
-        }
+        } } // fork
 
         // A "workout in progress" indicator whenever a manual workout is active (iOS parity: the Today
         // ActiveWorkoutIndicator). A tap routes to Live and re-opens the in-exercise overlay. Gated purely on
@@ -1953,7 +1953,7 @@ fun TodayScreen(
         }
         // Strap battery only while the link is up AND a real reading exists, a stale % from a
         // dropped connection must not present as live (#159).
-        item {
+        if (!TARGET_HIDE_SOURCES) item { // fork: footer hidden (TargetPinnedHeader.kt)
             TodaySourcesSection(
                 footer,
                 // NOT routed through LiveConsoleReadout.batteryPercent, which substitutes the RING's charge

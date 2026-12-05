@@ -121,6 +121,11 @@ Connect), WHOOP for activity.
   badge on the hero card. Target's own sections keep a 24dp rhythm (`TARGET_SECTION_GAP`) with 8dp from header to
   content; the grids' Edit is a compact link, because a TextButton's 48dp height threw the headers off. Each Start grid
   holds 5 picks (`QuickStartPrefs.MAX`) plus a fixed bottom-right "Select…" tile that opens the full list of its kind.
+- **Pinned header, no footer (2026-12-05):** `TargetPinnedHeader.kt`. `TARGET_PIN_HEADER` makes Today's header row a sticky
+  header (`targetHeaderItem` replaces its `item {`), wrapped in `TargetPinnedHeader`, which fades in a copy of the screen's
+  sky behind it once the list scrolls so cards vanish underneath (placed one status bar down to line up with the real sky).
+  `TARGET_HIDE_SOURCES` hides the "Provenance · Data sources" footer and its "Synced from WHOOP" line; More → Data sources
+  still lists every source. Three `// fork` lines in `TodayScreen.kt`.
 - **Today's Workouts (2026-12-05):** `TargetTodayWorkouts.kt` replaces upstream's 14-day "Latest Workouts" cards
   (`TARGET_TODAY_WORKOUTS`, one `// fork` line in `TodayScreen.kt`) with compact one-line rows for the day on
   screen only (sport, time, duration, kcal; rename rules applied; tap opens the workout detail).
