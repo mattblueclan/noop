@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Target icon: Pulse variations</title>
+<style>
+  :root { --navy:#0E2238; --blue:#3495D8; --slate:#5B6B7C; }
+  body { margin:0; font-family: Montserrat, Arial, sans-serif; color:var(--navy); background:#fff; }
+  header { padding:32px 40px 8px; }
+  h1 { margin:0 0 6px; font-size:28px; }
+  header p { margin:0; color:var(--slate); max-width:780px; line-height:1.5; }
+  .lineup { display:flex; gap:22px; flex-wrap:wrap; padding:20px 40px 4px; align-items:flex-end; }
+  .lineup .t { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:12px; color:var(--slate); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:22px; padding:20px 40px 48px; }
+  .card { border:1px solid #DCE6EF; border-radius:16px; padding:20px; }
+  .card h2 { margin:0 0 4px; font-size:19px; }
+  .card h2 span { color:var(--blue); }
+  .card p { margin:0 0 16px; color:var(--slate); font-size:14px; line-height:1.5; }
+  .row { display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  .tile { display:flex; flex-direction:column; align-items:center; gap:6px; font-size:11px; color:var(--slate); }
+  .phone { background:linear-gradient(160deg,#cfd9e3,#8fa3b6); border-radius:14px; padding:12px 14px; display:flex; gap:14px; align-items:flex-end; }
+  .phone.dark { background:linear-gradient(160deg,#1b2633,#05090e); }
+  .phone .lbl { font-size:11px; color:#fff; text-align:center; margin-top:4px; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  svg { display:block; }
+  .circle { clip-path: circle(50%); }
+  .squircle { border-radius:28%; overflow:hidden; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pulse: eight variations</h1>
+  <p>Variations on concept B, a heartbeat running through the Blue Clan target. Colours come from your brand guides:
+     Blue Clan blue #3495D8, Care Navy #0E2238, EOS.Blue #2695E3, EOS charcoal #10171B. The row just below shows all
+     eight side by side at home-screen size, the way they'd sit among other apps.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Original pulse, through the centre -->
+    <path id="p1" d="M33,55 H43.5 L47,48 L51.5,63 L56.5,42 L60.5,58 L63,55 H75"/>
+    <!-- Crosshair pulse: baseline joins the left and right ticks -->
+    <path id="pX" d="M24,54 H42 L45.5,46 L50.5,64 L56,38 L60.5,60 L63.5,54 H84"/>
+    <!-- Heart-ending pulse: line runs in from the left and turns into a heart's left lobe -->
+    <path id="pArrow" d="M25,54 H37 L40.5,46.5 L45,61.5 L49,49 L51,54 H53"/>
+    <!-- Bold Care-style ticks (cut through the outer ring) -->
+    <g id="ticks"><rect x="52.6" y="21" width="2.8" height="9"/><rect x="52.6" y="78" width="2.8" height="9"/><rect x="21" y="52.6" width="9" height="2.8"/><rect x="78" y="52.6" width="9" height="2.8"/></g>
+    <!-- EOS-style ticks (cross a thin ring) -->
+    <g id="eosTicks"><rect x="52.4" y="22" width="3.2" height="8"/><rect x="52.4" y="78" width="3.2" height="8"/><rect x="22" y="52.4" width="8" height="3.2"/><rect x="78" y="52.4" width="8" height="3.2"/></g>
+    <g id="vTicks"><rect x="52.4" y="22" width="3.2" height="8"/><rect x="52.4" y="78" width="3.2" height="8"/></g>
+    <path id="heart" d="M54,62.5 C54,62.5 45,56.4 45,50.6 C45,47.2 47.5,44.8 50.5,44.8 C52.2,44.8 53.3,45.7 54,46.9 C54.7,45.7 55.8,44.8 57.5,44.8 C60.5,44.8 63,47.2 63,50.6 C63,56.4 54,62.5 54,62.5 Z"/>
+  </defs>
+</svg>
+
+<div class="lineup" id="lineup"></div>
+<div class="grid" id="grid"></div>
+
+<script>
+  const NAVY='#0E2238', BLUE='#3495D8', EOS='#2695E3', CHAR='#10171B', W='#FFFFFF';
+  // A pulse drawn with a knock-out outline so it reads cleanly where it crosses rings.
+  const pulse = (ref, line, knock, w=3.2, kw=7) =>
+    (knock ? `<use href="#${ref}" fill="none" stroke="${knock}" stroke-width="${kw}" stroke-linejoin="round" stroke-linecap="round"/>` : '') +
+    `<use href="#${ref}" fill="none" stroke="${line}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const ring = (r, color, sw, extra='') => `<circle cx="54" cy="54" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" ${extra}/>`;
+  const bg = c => `<rect width="108" height="108" fill="${c}"/>`;
+
+  const V = [
+    { id:'B1', name:'Pulse <span>Original</span>',
+      text:'The concept you picked: navy, a bold white outer ring with ticks, a blue ring, and a white heartbeat through the bullseye.',
+      art: bg(NAVY) + ring(27,W,6) + `<use href="#ticks" fill="${NAVY}"/>` + ring(17,BLUE,6.5) + pulse('p1',W,NAVY) },
+
+    { id:'B2', name:'Crosshair <span>Pulse</span>',
+      text:'The horizontal crosshair becomes the heartbeat: the line runs edge to edge through the target and spikes at the centre. Only the top and bottom ticks remain. Simple and strong at small sizes.',
+      art: bg(NAVY) + ring(27,W,6) + `<rect x="52.6" y="21" width="2.8" height="9" fill="${NAVY}"/><rect x="52.6" y="78" width="2.8" height="9" fill="${NAVY}"/>` + ring(17,BLUE,6.5) + pulse('pX',W,NAVY,3.4,8) },
+
+    { id:'B3', name:'Blue <span>Beat</span>',
+      text:'No inner ring: one thick Blue Clan blue heartbeat spans the target. It\'s the most "health app" of the set, and the target is reduced to its outline.',
+      art: bg(NAVY) + ring(27,W,6) + `<use href="#vTicks" fill="${NAVY}"/>` + pulse('pX',BLUE,null,5.5) },
+
+    { id:'B4', name:'Pulse <span>Light</span>',
+      text:'B1 reversed onto white, like Blue Clan Care\'s full-colour logo: navy outer ring, blue ring, navy heartbeat. Bright, and close to your printed brand.',
+      art: bg(W) + ring(27,NAVY,6) + `<use href="#ticks" fill="${W}"/>` + ring(17,BLUE,6.5) + pulse('p1',NAVY,W) },
+
+    { id:'B5', name:'Pulse on <span>Blue</span>',
+      text:'The whole tile in Blue Clan blue, with a white outer ring, a navy inner ring and a white heartbeat. The most eye-catching on a home screen.',
+      art: bg(BLUE) + ring(27,W,6) + `<use href="#ticks" fill="${BLUE}"/>` + ring(17,NAVY,6.5) + pulse('p1',W,BLUE) },
+
+    { id:'B6', name:'EOS <span>Pulse</span>',
+      text:'EOS.Blue\'s structure: a thin crosshair ring and a thick EOS blue ring on white, with a charcoal heartbeat. A direct sibling of the EOS.Blue icon.',
+      art: bg(W) + ring(28,CHAR,3) + `<use href="#eosTicks" fill="${CHAR}"/>` + ring(15.5,EOS,10) + pulse('p1',CHAR,W,3,7) },
+
+    { id:'B7', name:'Night <span>Pulse</span>',
+      text:'B6 reversed on charcoal: a thin white crosshair, a thick blue ring and a white heartbeat. It suits the app\'s dark screens and looks the most "tech".',
+      art: bg(CHAR) + ring(28,W,3) + `<use href="#eosTicks" fill="${W}"/>` + ring(15.5,EOS,10) + pulse('p1',W,CHAR,3,7) },
+
+    { id:'B8', name:'Pulse to <span>Heart</span>',
+      text:'The heartbeat runs in from the left edge and ends in a heart at the bullseye. It tells a little story: your pulse, on target. It nods to the archer\'s arrow and Blue Clan Care\'s heart together.',
+      art: bg(NAVY) + ring(27,W,6) + `<use href="#vTicks" fill="${NAVY}"/><rect x="78" y="52.6" width="9" height="2.8" fill="${NAVY}"/>` + ring(17,BLUE,6.5)
+           + pulse('pArrow',W,NAVY,3.2,7) + `<use href="#heart" fill="${W}" stroke="${NAVY}" stroke-width="2" transform="translate(57.5 54) scale(.7) translate(-54 -54)"/>` },
+  ];
+
+  const crop = (v, size, cls) => `<svg class="${cls}" width="${size}" height="${size}" viewBox="18 18 72 72">${v.art}</svg>`;
+  // Themed (monochrome) preview: Android tints a single-colour silhouette; approximate with greyscale + contrast.
+  const themed = (v, size) => `<svg class="circle" width="${size}" height="${size}" viewBox="18 18 72 72" style="filter:grayscale(1) contrast(1.6) brightness(1.15)">${v.art}</svg>`;
+
+  document.getElementById('lineup').innerHTML = V.map(v => `<div class="t">${crop(v,72,'squircle')}${v.id}</div>`).join('');
+  document.getElementById('grid').innerHTML = V.map(v => `
+    <div class="card">
+      <h2>${v.id}. ${v.name}</h2>
+      <p>${v.text}</p>
+      <div class="row">
+        <div class="tile">${crop(v,124,'circle')}circle</div>
+        <div class="tile">${crop(v,124,'squircle')}rounded square</div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <div class="phone"><div>${crop(v,56,'circle')}<div class="lbl">Target</div></div><div>${crop(v,36,'squircle')}<div class="lbl">small</div></div></div>
+        <div class="phone dark"><div>${crop(v,56,'circle')}<div class="lbl">Target</div></div><div>${themed(v,56)}<div class="lbl">grey preview</div></div></div>
+      </div>
+    </div>`).join('');
+</script>
+</body>
+</html>
