@@ -9,7 +9,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,13 +68,21 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onC
                 TargetLiveMark(vm, size = 30.dp)
                 Spacer(Modifier.width(10.dp))
             }
-            Text(
-                pastDayTitle ?: "Target",
-                style = NoopType.number(28f, weight = FontWeight.Bold).copy(shadow = skyShadow),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (pastDayTitle == null) {
+                TargetWordmark(
+                    style = NoopType.number(26f, weight = FontWeight.Bold).copy(shadow = skyShadow),
+                    color = Color.White,
+                    accent = Color.White,
+                )
+            } else {
+                Text(
+                    pastDayTitle,
+                    style = NoopType.number(28f, weight = FontWeight.Bold).copy(shadow = skyShadow),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -84,6 +102,48 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onC
             }
         }
     }
+}
+
+/**
+ * The Target wordmark (concept B, branding/wordmark-concepts.html): "TARGET" in bold capitals with the
+ * "A" replaced by the Blue Clan archer's arrowhead, a solid point with a notched base and no crossbar.
+ * The arrowhead is an inline placeholder sized in em, so it sits on the baseline at cap height and
+ * scales with whatever font size the style carries. A text shadow in the style is echoed under the
+ * arrowhead so the glyph matches its neighbours on the sky.
+ */
+@Composable
+fun TargetWordmark(style: TextStyle, color: Color, accent: Color = color) {
+    val text = buildAnnotatedString {
+        append("T")
+        appendInlineContent("arrowA", "A")
+        append("RGET")
+    }
+    val shadow = style.shadow
+    val arrow = InlineTextContent(
+        Placeholder(width = 0.70.em, height = 0.70.em, placeholderVerticalAlign = PlaceholderVerticalAlign.AboveBaseline),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            // 70x70 design box from the concept page, with a small side gap for letter spacing.
+            val s = size.height / 70f
+            val inset = (size.width - 64.4f * s) / 2f
+            fun arrowPath(dx: Float, dy: Float) = Path().apply {
+                moveTo(inset + 32.2f * s + dx, 0f + dy)
+                lineTo(inset + 62.6f * s + dx, 70f * s + dy)
+                lineTo(inset + 32.2f * s + dx, 52f * s + dy)
+                lineTo(inset + 1.8f * s + dx, 70f * s + dy)
+                close()
+            }
+            if (shadow != null) drawPath(arrowPath(shadow.offset.x, shadow.offset.y), shadow.color.copy(alpha = shadow.color.alpha * 0.6f))
+            drawPath(arrowPath(0f, 0f), accent)
+        }
+    }
+    Text(
+        text,
+        style = style.copy(letterSpacing = 0.04.em),
+        color = color,
+        maxLines = 1,
+        inlineContent = mapOf("arrowA" to arrow),
+    )
 }
 
 /**

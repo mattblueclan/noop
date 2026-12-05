@@ -3770,7 +3770,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("TARGET", style = NoopType.title2, color = Palette.textPrimary)
+                    TargetWordmark(NoopType.title2.copy(fontWeight = FontWeight.Bold), Palette.textPrimary, Palette.accent) // fork
                     StatePill("v${BuildConfig.VERSION_NAME}", tone = StrandTone.Neutral, showsDot = false)
                 }
 
