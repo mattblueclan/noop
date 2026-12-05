@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Target wordmark concepts</title>
+<style>
+  @font-face { font-family: M; font-weight: 400; src: url(../android/app/src/main/res/font/montserrat_regular.ttf); }
+  @font-face { font-family: M; font-weight: 500; src: url(../android/app/src/main/res/font/montserrat_medium.ttf); }
+  @font-face { font-family: M; font-weight: 600; src: url(../android/app/src/main/res/font/montserrat_semibold.ttf); }
+  @font-face { font-family: M; font-weight: 700; src: url(../android/app/src/main/res/font/montserrat_bold.ttf); }
+  :root { --navy: #0E2238; --blue: #3495D8; --deep: #1F74B0; --light: #EAF4FB; }
+  body { margin: 0; padding: 32px; background: #f3f6f9; color: #0E2238; font-family: M, 'Montserrat', system-ui, sans-serif; }
+  h1 { font-weight: 700; margin: 0 0 4px; }
+  p.lead { margin: 0 0 28px; color: #5B6B7C; max-width: 60em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 22px; }
+  .card { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 1px 3px rgba(14,34,56,.12); }
+  .sky { background: linear-gradient(180deg, #1F74B0 0%, #3495D8 60%, #6FB2E4 100%); padding: 34px 28px 26px; }
+  .paper { background: var(--light); padding: 22px 28px; }
+  .meta { padding: 16px 22px 20px; }
+  .meta h2 { margin: 0 0 6px; font-size: 18px; }
+  .meta p { margin: 0; color: #5B6B7C; font-size: 14px; line-height: 1.45; }
+  .wm { display: inline-flex; align-items: baseline; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .big { font-size: 64px; }
+  .small { font-size: 28px; }
+  .onsky { color: #fff; }
+  .onpaper { color: var(--navy); }
+  .header { display: flex; align-items: center; gap: 10px; margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.25); }
+  .header .date { font-size: 13px; color: rgba(255,255,255,.8); margin-top: 4px; font-weight: 500; }
+  svg.g { display: inline-block; overflow: visible; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--deep); background: #E1EEF8; border-radius: 6px; padding: 2px 8px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<h1>Target wordmark concepts</h1>
+<p class="lead">Each concept gives "Target" one custom letter tied to the B2 icon or the Blue Clan archer, so it reads
+as a brand name rather than a plain word. Top: on the Today sky at a large size. Middle: on the light canvas.
+Bottom: at the real header size beside the icon.</p>
+
+<div class="grid" id="grid"></div>
+
+<template id="mark">
+  <svg class="g" viewBox="24 24 60 60" width="30" height="30">
+    <g fill="none" stroke-linecap="butt">
+      <path d="M80.703,58 A27,27 0 0 1 55.4,80.964 M52.6,80.964 A27,27 0 0 1 27.297,58 M27.297,50 A27,27 0 0 1 52.6,27.036 M55.4,27.036 A27,27 0 0 1 80.703,50" stroke="#fff" stroke-width="6"/>
+      <path d="M70.523,58 A17,17 0 0 1 37.477,58 M37.477,50 A17,17 0 0 1 70.523,50" stroke="#3495D8" stroke-width="6.5"/>
+      <path d="M24,54 H42 L45.5,47 L50.5,62 L55.5,43 L60,59 L63,54 H84" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </svg>
+</template>
+
+<script>
+// Glyph builders. Sizes are in em of the wordmark's font size, so one definition serves every size.
+const X = 0.52;   // Montserrat x-height (em)
+const CAP = 0.70; // Montserrat cap height (em)
+
+// A: lowercase "a" drawn as a bullseye: blue ring (the bowl) + stem in the text colour.
+const bullseyeA = (ink, acc) => `<svg class="g" viewBox="0 0 60 60" style="height:${X}em;width:${X * 0.98}em;margin:0 .01em 0 .02em">
+  <circle cx="26" cy="31" r="20" fill="none" stroke="${acc}" stroke-width="11"/>
+  <circle cx="26" cy="31" r="6.5" fill="${acc}"/>
+  <rect x="47" y="2" width="11" height="58" rx="1" fill="${ink}"/></svg>`;
+
+// B: capital "A" as the archer's arrowhead: a solid blue point with a notched base, no crossbar.
+const arrowA = (ink, acc) => `<svg class="g" viewBox="0 0 70 70" style="height:${CAP}em;width:${CAP * 0.92}em;margin:0 .01em">
+  <path d="M35 0 L68 70 L35 52 L2 70 Z" fill="${acc}"/></svg>`;
+
+// C: the heartbeat runs out of the final T's crossbar.
+const pulseTail = (ink, acc) => `<svg class="g" viewBox="0 0 120 70" style="height:${CAP}em;width:${CAP * 1.7}em;margin-left:-.06em">
+  <path d="M0 5 H34 L41 -6 L50 22 L59 -14 L67 12 L72 5 H116" fill="none" stroke="${acc}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// D: the "G" as the crosshair ring (ring + blue bar where a G's spur sits).
+const crossG = (ink, acc) => `<svg class="g" viewBox="0 0 70 70" style="height:${CAP}em;width:${CAP}em;margin:0 .03em">
+  <circle cx="35" cy="35" r="29" fill="none" stroke="${ink}" stroke-width="11"/>
+  <rect x="62" y="30" width="10" height="10" fill="#f0f0f0" opacity="0"/>
+  <path d="M35 35 H64" stroke="${acc}" stroke-width="11" stroke-linecap="butt"/>
+  <circle cx="35" cy="35" r="6" fill="${acc}"/></svg>`;
+
+const concepts = [
+  { id: 'A', name: 'Bullseye "a"', words: (ink, acc) => `t${bullseyeA(ink, acc)}rget`, style: 'text-transform:none;letter-spacing:-.02em',
+    note: 'Friendly lowercase. The "a" is a target: blue ring for the bowl, a dot at the centre. Reads instantly as "target" and as the icon at once.' },
+  { id: 'B', name: 'Arrowhead "A"', words: (ink, acc) => `T${arrowA(ink, acc)}RGET`, style: 'letter-spacing:.04em',
+    note: 'Strong capitals. The "A" becomes the archer\'s arrowhead from the Blue Clan mark, pointing up. Bold and sporty, like a team crest.' },
+  { id: 'C', name: 'Pulse "T"', words: (ink, acc) => `TARGET${pulseTail(ink, acc)}`, style: 'letter-spacing:.02em',
+    note: 'Capitals with the B2 heartbeat running out of the last "T". Says heart rate and tracking; wider, so it suits roomy spots more than the header.' },
+  { id: 'D', name: 'Crosshair "G"', words: (ink, acc) => `TAR${crossG(ink, acc)}ET`, style: 'letter-spacing:.03em',
+    note: 'The "G" is drawn as the crosshair ring with a blue bar and centre dot. The most distinctive, and the most stylised to read.' },
+];
+
+const markHtml = document.getElementById('mark').innerHTML;
+const grid = document.getElementById('grid');
+for (const c of concepts) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `
+    <div class="sky">
+      <div class="wm big onsky" style="${c.style}">${c.words('#fff', '#fff')}</div>
+      <div class="header">
+        ${markHtml}
+        <div><div class="wm small onsky" style="${c.style}">${c.words('#fff', '#fff')}</div><div class="date">Saturday, 5 December</div></div>
+      </div>
+    </div>
+    <div class="paper"><div class="wm big onpaper" style="${c.style};font-size:44px">${c.words('#0E2238', '#3495D8')}</div></div>
+    <div class="meta"><span class="tag">CONCEPT ${c.id}</span><h2>${c.name}</h2><p>${c.note}</p></div>`;
+  grid.appendChild(el);
+}
+</script>
+</body>
+</html>
