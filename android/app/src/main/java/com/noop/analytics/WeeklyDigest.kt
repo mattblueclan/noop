@@ -37,9 +37,9 @@ enum class WeeklyMetric(val key: String) {
     /** Human label (matches the rest of the app's naming). */
     val label: String
         get() = when (this) {
-            CHARGE -> "Charge"
-            EFFORT -> "Effort"
-            REST -> "Rest"
+            CHARGE -> "Recovery" // fork: WHOOP names (FORK.md "Score names")
+            EFFORT -> "Strain" // fork
+            REST -> "Sleep" // fork
             RHR -> "Resting HR"
             HRV -> "HRV"
         }

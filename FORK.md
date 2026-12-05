@@ -87,7 +87,7 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   / Sleep. `rebrand.mjs` does it (`SCORE_RULES`) in the English `res/values` strings and in Kotlin literals under
   `com/noop/ui` and `com/noop/widget`, so it re-applies after every upstream merge like the Target rename. Left alone:
   battery wording ("Charge it/your/before"), interval rest (`IntervalsScreen`), "Rest HR", the changelog, analytics,
-  logs and stored keys. Translations (values-de etc.) still say Charge/Effort/Rest.
+  logs and stored keys. The weekly-digest sentences ("Recovery is up 28% week over week") come from `WeeklyMetric.label` in `analytics/WeeklyDigest.kt`, which the script skips, so those three labels are hand-edited (`// fork`, with the matching assertion in `WeeklyDigestTest`); the same label feeds `RangeReport` and the PDF report. Translations (values-de etc.) still say Charge/Effort/Rest.
 - **Today header (2026-12-05):** `android/.../ui/TargetHeader.kt`. The live Target mark plus the wordmark replace the
   "Today" title on the current day; a past day shows its name ("Yesterday"). The date sits underneath with the
   Arrange button. The centred spaced-out wordmark row is switched off (`TARGET_BRAND_HEADER`); its reconnect
