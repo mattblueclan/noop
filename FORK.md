@@ -59,6 +59,10 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   Install it with `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe install -r <apk>`. `android/local.properties`
   (git-ignored) holds `sdk.dir=C:/Users/mattg/AppData/Local/Android/Sdk`; each device needs its own copy.
   The first build takes about 5.5 minutes.
+- **Inspecting the phone's data:** the debug build allows
+  `adb exec-out run-as com.noop.whoop.debug cat databases/noop_whoop.db` (also `-wal` and `-shm`). Copy it to
+  the scratchpad, query it read-only with Node's built-in `node:sqlite`, and delete the copy afterwards. It's
+  Matt's health data: never commit it or leave it lying around.
 - **Cloud:** the `Testing build (fork)` workflow (`fork-testing-build.yml`, manual run) builds every platform
   and publishes a rolling `testing-latest` prerelease on the fork's Releases page. The APK can be downloaded on
   the phone from there. Start it with `gh workflow run "Testing build (fork)" -R mattblueclan/noop --ref main`.
@@ -73,9 +77,11 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 
 - [x] Android Studio set up; phone (Android) authorized for USB debugging; first `fullDebug` build installed
       2026-12-05.
-- [ ] Import Matt's WHOOP history (export Feb 2022 to Dec 2026, pushed to the phone's Downloads as
-      `whoop-export.zip`; never commit it): Data Sources → import WHOOP export.
-- [ ] Pair the MG strap and confirm live heart rate. Matt uninstalled the official WHOOP app on 2026-12-05.
+- [x] WHOOP history imported 2026-12-05: 1,342 days, 1,569 sleeps, 2,395 workouts and 725 journal entries,
+      Feb 2022 to Dec 2026. The source zip was pushed to the phone's Downloads; never commit it.
+- [x] MG strap paired 2026-12-05 with a real bond: heart rate, R-R intervals, skin temperature, motion, steps,
+      sleep-state samples and battery were all flowing within the first hour. Matt uninstalled the official
+      WHOOP app the same day.
 - [ ] Set up Wireless debugging so installs work without the cable.
 - [ ] The in-app update check points at ryanbr: `android/.../update/UpdateCheck.kt` line 27 (`ENDPOINT`) and
       `Strand/System/UpdateChecker.swift` line 31. Point it at `mattblueclan/noop` once the fork publishes its
