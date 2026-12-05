@@ -120,7 +120,8 @@ Connect), WHOOP for activity.
   screen only (sport, time, duration, kcal; rename rules applied; tap opens the workout detail).
 - **Body Fat tile (2026-12-05):** `KeyMetric.BODY_FAT` (one `// fork` line in `KeyMetricPrefs.kt`, three in
   `TodayScreen.kt`) shows the newest `body_fat` reading from Health Connect / Apple Health via `TargetBodyFat.kt`;
-  the label lives in `res/values/target_strings.xml`. No Data until the Fitbit scale syncs to Health Connect.
+  the label lives in `res/values/target_strings.xml`. The Key Metrics header drops its "Today · Sat, 5 Dec" overline while
+  `TARGET_BRAND_HEADER` is on (one `// fork` edit), since the brand header already shows the date. No Data until the Fitbit scale syncs to Health Connect.
   The Calories tile is the on-device active + resting estimate, which only counts while the MG strap is connected.
 - **Matt's history labels:** WHOOP's "Squash" (529) was really racquetball, logged before WHOOP added
   Racquetball. His "Warm Bath" sessions (hot tub) don't appear by that name in WHOOP's export; they are
