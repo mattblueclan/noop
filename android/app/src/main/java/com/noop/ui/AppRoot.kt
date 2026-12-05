@@ -1042,7 +1042,7 @@ private fun MoreScreen(onNavigate: (String) -> Unit) {
 @Composable
 private fun MoreGroupHeader(title: String, expanded: Boolean, onToggle: () -> Unit) {
     val rotation by animateFloatAsState(
-        targetValue = if (expanded) 0f else -90f,
+        targetValue = if (expanded) 90f else 0f, // fork: closed points right, open points down
         animationSpec = tween(durationMillis = 240, easing = NavEasing),
         label = uiString(R.string.l10n_app_root_moregroupchevron_b2b36ec6),
     )
@@ -1057,11 +1057,11 @@ private fun MoreGroupHeader(title: String, expanded: Boolean, onToggle: () -> Un
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Overline(title, modifier = Modifier.weight(1f), color = Palette.textTertiary)
+        Overline(title, modifier = Modifier.weight(1f), color = Palette.textPrimary) // fork: readable on the sky
         Icon(
             Icons.Filled.ChevronRight,
             contentDescription = null,
-            tint = Palette.textTertiary,
+            tint = Palette.textPrimary, // fork
             modifier = Modifier
                 .size(Metrics.iconSmall)
                 .rotate(rotation),
@@ -1334,6 +1334,9 @@ internal fun BrandMark(size: Dp = 22.dp) {
 
 /** Navigate to a top-level destination with single-top + state save/restore. */
 private fun NavHostController.navigateTopLevel(route: String) {
+    // fork: Today is the start destination, so the save/restore below filed whatever screen sat on top of it
+    // (Live, opened from Today) as Today's own state and the Today tab kept reopening it. Just pop back to it.
+    graph.findStartDestination().let { if (route == it.route) { popBackStack(it.id, false); return } }
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

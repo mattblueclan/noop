@@ -1338,7 +1338,7 @@ fun ScreenScaffold(
                             Text(title, style = NoopType.title1, color = Palette.textPrimary)
                         }
                         if (subtitle != null) {
-                            Text(subtitle, style = NoopType.subhead, color = Palette.textSecondary)
+                            Text(subtitle, style = NoopType.subhead, color = Palette.textPrimary.copy(alpha = 0.78f)) // fork: readable on the sky
                         }
                     }
                     if (trailing != null) trailing()
@@ -1451,7 +1451,7 @@ fun LazyScreenScaffold(
                             Text(title, style = NoopType.title1, color = Palette.textPrimary)
                         }
                         if (subtitle != null) {
-                            Text(subtitle, style = NoopType.subhead, color = Palette.textSecondary)
+                            Text(subtitle, style = NoopType.subhead, color = Palette.textPrimary.copy(alpha = 0.78f)) // fork: readable on the sky
                         }
                     }
                     if (trailing != null) trailing()

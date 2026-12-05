@@ -126,6 +126,11 @@ Connect), WHOOP for activity.
   sky behind it once the list scrolls so cards vanish underneath (placed one status bar down to line up with the real sky).
   `TARGET_HIDE_SOURCES` hides the "Provenance · Data sources" footer and its "Synced from WHOOP" line; More → Data sources
   still lists every source. Three `// fork` lines in `TodayScreen.kt`.
+- **Today tab and More fixes (2026-12-05):** `navigateTopLevel` in `AppRoot.kt` pops straight back to Today when its tab is
+  tapped (`// fork` lines). Upstream's save/restore filed a screen pushed over Today (Live) as Today's own state, so the
+  Today tab kept reopening Live. The More page's group headers and chevrons use `textPrimary` instead of the faint
+  `textTertiary`, and the chevrons point right when closed and down when open (they were up/right). Screen subtitles in
+  `ScreenScaffold` / `LazyScreenScaffold` (`Components.kt`) use `textPrimary` at 78% so they read on the sky.
 - **Today's Workouts (2026-12-05):** `TargetTodayWorkouts.kt` replaces upstream's 14-day "Latest Workouts" cards
   (`TARGET_TODAY_WORKOUTS`, one `// fork` line in `TodayScreen.kt`) with compact one-line rows for the day on
   screen only (sport, time, duration, kcal; rename rules applied; tap opens the workout detail).
