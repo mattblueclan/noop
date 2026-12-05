@@ -124,7 +124,7 @@ class PushHttpTransport(
     }
 
     companion object {
-        const val ACCEPT_VERSION_HEADER = "NOOP-Push-Accept-Version"
+        const val ACCEPT_VERSION_HEADER = "Target-Push-Accept-Version"
         private val NDJSON = "application/x-ndjson; charset=utf-8".toMediaType()
         internal fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .followRedirects(false)

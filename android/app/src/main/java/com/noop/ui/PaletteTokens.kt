@@ -101,7 +101,7 @@ data class PaletteTokens(
 // WHOOP-reset dark palette (gold killed 2026-06-22). Values match StrandPalette.swift's DARK
 // Titanium column byte-for-byte: blue-grey canvas, WHOOP red→yellow→green recovery, green Charge,
 // blue Effort, slate Rest, amber Stress. NO gold anywhere — accent/gold tokens point to WHOOP blue.
-val DarkTokens = PaletteTokens(
+val NoopDarkTokens = PaletteTokens( // fork: Target's DarkTokens live in TargetTheme.kt
     surfaceBase = Color(0xFF121518), surfaceRaised = Color(0xFF25292C), surfaceOverlay = Color(0xFF1C1F26),
     surfaceInset = Color(0xFF1F2229), hairline = Color(0xFF21304A), hairlineStrong = Color(0xFF2E3C57),
     textPrimary = Color(0xFFF4F6F8), textSecondary = Color(0xFFC8CFD8), textTertiary = Color(0xFF8A94A4),
@@ -129,7 +129,7 @@ val DarkTokens = PaletteTokens(
     heroFill = Color(0xCC0D0E14), heroBorder = Color(0x1CFFFFFF),
 )
 
-val LightTokens = PaletteTokens(
+val NoopLightTokens = PaletteTokens( // fork: Target's LightTokens live in TargetTheme.kt
     surfaceBase = Color(0xFFEAE3D4), surfaceRaised = Color(0xFFFFFFFF), surfaceOverlay = Color(0xFFFFFFFF),
     surfaceInset = Color(0xFFDFD8C8), hairline = Color(0xFFD8D0BD), hairlineStrong = Color(0xFFC7BCA4),
     textPrimary = Color(0xFF1A2230), textSecondary = Color(0xFF4C5564), textTertiary = Color(0xFF7C8696),

@@ -72,7 +72,7 @@ class PushHttpTransportPolicyTest {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             method = chain.request().method
             authorization = chain.request().header("Authorization")
-            acceptedVersions = chain.request().header("NOOP-Push-Accept-Version")
+            acceptedVersions = chain.request().header("Target-Push-Accept-Version")
             Response.Builder()
                 .request(chain.request())
                 .protocol(Protocol.HTTP_1_1)

@@ -1302,6 +1302,7 @@ private val navFadeSpec = tween<Float>(durationMillis = 240, easing = NavEasing)
  */
 @Composable
 internal fun BrandMark(size: Dp = 22.dp) {
+    if (true) { TargetMark(size); return } // fork: Target's mark (TargetTheme.kt) replaces NOOP's ring
     Canvas(modifier = Modifier.size(size)) {
         val stroke = this.size.minDimension * 0.13f          // ~2px-equivalent at 22dp
         val radius = (this.size.minDimension - stroke) / 2f
