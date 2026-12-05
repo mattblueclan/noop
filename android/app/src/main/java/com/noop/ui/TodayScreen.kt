@@ -2672,7 +2672,7 @@ private fun LiquidTodayHeader(
             // #245: compact sync-status chip, shown for EVERY user — syncing / last-synced / experimental,
             // so the absence of active syncing reads as caught-up (the full SyncingHistoryNote is gated on
             // recovery == null). Twin of iOS SyncStatusChip.
-            SyncStatusChip(
+            if (!TARGET_HIDE_SYNC_CHIP) SyncStatusChip( // fork
                 backfilling = backfilling, chunks = syncChunksThisSession,
                 lastSyncAt = lastSyncAt, historySyncExperimental = historySyncExperimental,
                 pagesBehind = pagesBehindAtConnect,

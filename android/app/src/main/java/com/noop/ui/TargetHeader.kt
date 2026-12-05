@@ -51,6 +51,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 /** Header layout switch: true = the brand title replaces Today's centred spaced-out wordmark row. */
 const val TARGET_BRAND_HEADER = true
 
+/** Header switch (2026-12-05): true hides the Today header's sync-status chip ("✓ 2m"). Sync state stays
+ *  It also took the tap that asks for a reconnect; the strap's own screens still offer that. The full syncing
+ *  note on Today is a separate card and is unaffected. */
+const val TARGET_HIDE_SYNC_CHIP = true
+
 /**
  * Fork-only (Target): the Today header's title block. On the current day it shows the live Target mark
  * beside "Target"; on a past day it shows that day's name instead ("Yesterday", "Tuesday"), so it is

@@ -78,6 +78,10 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   header (white), Settings → About (navy, blue arrowhead), the onboarding overline, the recovery ring's micro mark
   (`Components.kt`) and the PDF trends report (`TargetPdfWordmark.kt`, android.graphics). The heartbeat honours
   battery saver through `rememberPoseStill()` (`PoseStillCoverageTest` requires it).
+- **Strain scale and header (2026-12-05):** Strain defaults to WHOOP's 0–21 scale (`UnitPrefs.effortScale` in`
+  `Units.kt`, one `// fork` line; a saved choice in Settings still wins). The Today header's sync chip ("✓ 2m") is
+  hidden by `TARGET_HIDE_SYNC_CHIP` in `TargetHeader.kt` (one `// fork` line in `TodayScreen.kt`); it also carried a
+  tap-to-reconnect.
 - **Score names (2026-12-05):** Matt wants WHOOP's names: upstream's Charge / Effort / Rest read as Recovery / Strain
   / Sleep. `rebrand.mjs` does it (`SCORE_RULES`) in the English `res/values` strings and in Kotlin literals under
   `com/noop/ui` and `com/noop/widget`, so it re-applies after every upstream merge like the Target rename. Left alone:

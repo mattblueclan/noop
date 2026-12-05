@@ -195,7 +195,7 @@ object UnitPrefs {
 
     /** The Effort display scale (default 0–100). Read once into Compose state like the other prefs. */
     fun effortScale(context: Context): EffortScale =
-        EffortScale.fromRaw(NoopPrefs.of(context).getString(KEY_EFFORT_SCALE, null))
+        EffortScale.fromRaw(NoopPrefs.of(context).getString(KEY_EFFORT_SCALE, null) ?: EffortScale.WHOOP.raw) // fork: WHOOP's 0–21 by default
 
     /** Persist the Effort display scale. */
     fun setEffortScale(context: Context, scale: EffortScale) {
