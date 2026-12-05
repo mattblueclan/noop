@@ -2117,7 +2117,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 WorkoutEditing.dedupCrossSource(filteredRows)
             }
             val sorted = deduped.sortedByDescending { it.startTs }
-            _workouts.value = sorted
+            _workouts.value = TargetSportRenames.apply(appContext, sorted) // fork: rename rules (TargetSportRenames.kt)
             // Post-workout summary (#517) — opt-in, default OFF. The newest session (by start) drives a
             // one-shot Effort + duration + avg-HR notification when it's strictly newer than the last one
             // summarised, so a re-sync of the same backlog never re-fires. Honest timing: a strap-only

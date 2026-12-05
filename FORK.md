@@ -93,8 +93,16 @@ Connect), WHOOP for activity.
   activities of the last year, so each install (kids too) starts sensible. Nothing is hard-coded to Matt.
 - **Matt's history labels:** WHOOP's "Squash" (529) was really racquetball, logged before WHOOP added
   Racquetball. His "Warm Bath" sessions (hot tub) don't appear by that name in WHOOP's export; they are
-  probably among the 319 "Activity" rows. Imported history is read-only in the app, so renaming them would
-  need a new feature. Deliberately no Squash→Racquetball alias in code (wrong for a real squash player).
+  probably among the 319 "Activity" rows and can't be told apart. Deliberately no Squash→Racquetball alias in
+  code (wrong for a real squash player); Matt sets it as a rename rule instead.
+- **Rename rules:** `android/.../ui/TargetSportRenames.kt`. Workouts screen → "Rename activities in imported
+  history" (one `// fork` line in `WorkoutsScreen.kt`). Rules (pref `target.sportRenames`, JSON) are applied
+  where `AppViewModel.loadWorkouts` publishes the list (one `// fork` line), to IMPORTED rows only (they are
+  read-only, so nothing looks a renamed row up by its sport key). The database is never changed; removing a
+  rule restores the name. Not in the `.noopbak` backup whitelist, so a restore doesn't carry the rules.
+  Screens that read workouts straight from the database instead of `vm.workouts` still show the old name.
+- **Tests:** `android/app/src/test/java/com/noop/ui/TargetForkTest.kt` covers the rename rules, the extra
+  activities and the one-tap suggestions.
 
 ## Every session (on any device)
 
@@ -110,10 +118,11 @@ Connect), WHOOP for activity.
   and grouped, and don't reformat upstream code.
 - Our files that upstream doesn't have: `FORK.md`, `.claude/settings.json`, `Tools/fork/`, `branding/`,
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
-  `android/.../ui/TargetQuickStart.kt`, `android/.../ingest/TargetActivities.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
+  `android/.../ingest/TargetActivities.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
-  `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt` and `TodayScreen.kt`, the clock
+  `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `TodayScreen.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, the clock
   row in `SettingsScreen.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
   (each marked `// fork`), and the rebranded
   strings (handled by `rebrand.mjs --merge`).

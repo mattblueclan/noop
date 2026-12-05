@@ -311,6 +311,7 @@ fun WorkoutsScreen(vm: AppViewModel) {
                 onClear = { sportFilter = null; sourceFilter = null; searchText = "" },
             )
             }
+            item { TargetRenameActivities(vm) } // fork: rename rules (TargetSportRenames.kt)
             postLogNote?.let { item { PostLogNoteBanner(it) } }
             item { EffortHero(rows = windowRows, effectiveRange = resolved, groups = groups) }
             item { SummarySection(rows = windowRows, effectiveRange = resolved, groups = groups) }
