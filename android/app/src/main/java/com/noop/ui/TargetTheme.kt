@@ -136,7 +136,23 @@ fun TargetTypeScale(content: @Composable () -> Unit) {
  * upstream's keyframes (now noopLiquidSkyKeys in LiquidSky.kt). The warm horizon wash is off (warm = 0),
  * so no orange band appears.
  */
-val liquidSkyKeys: List<LiquidSkyStop> = run {
+val liquidSkyKeys: List<LiquidSkyStop> get() = if (Palette.isLight) targetSkyLight else targetSkyDark
+
+/**
+ * Light theme: the header's title and buttons are fixed white, so the TOP of the sky keeps the dark-theme
+ * blue, but the middle and horizon fade toward the pale canvas so the theme's dark ink (notes, greeting,
+ * wordmark) that sits lower on the sky stays readable.
+ */
+private val targetSkyLight: List<LiquidSkyStop> by lazy {
+    fun mix(a: Color, b: Color, t: Float) = Color(
+        a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f,
+    )
+    targetSkyDark.map {
+        it.copy(mid = mix(it.mid, TargetBrand.lightBlue, 0.55f), hor = mix(it.hor, TargetBrand.lightBlue, 0.9f))
+    }
+}
+
+private val targetSkyDark: List<LiquidSkyStop> = run {
     fun c(hex: Long) = Color(0xFF000000 or hex)
     listOf(
         LiquidSkyStop(h = 0.0, top = c(0x05101C), mid = c(0x0A1A2C), hor = c(0x102A44), stars = 1.0, warm = 0.0),

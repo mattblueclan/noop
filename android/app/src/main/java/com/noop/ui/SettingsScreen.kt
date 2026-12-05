@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll // fork
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1496,8 +1497,10 @@ fun SettingsScreen(
             // #1821: Clock format. Sits with Language because it is an app-owned display CONVENTION, and
             // like Language it offers "System default" - which here means the device's own 12/24h switch,
             // not the region default that was silently deciding this for everyone. Twin of the Apple row.
-            SettingsFormRow(label = uiString(R.string.l10n_settings_screen_clock_04f6b3ea)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { // fork: label above; the picker is wider than the row
+                Text(uiString(R.string.l10n_settings_screen_clock_04f6b3ea), style = NoopType.body, color = Palette.textPrimary) // fork
                 SegmentedPillControl(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()), // fork
                     items = listOf(
                         ClockFormatPreference.SYSTEM,
                         ClockFormatPreference.TWELVE_HOUR,
