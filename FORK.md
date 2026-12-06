@@ -99,6 +99,12 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - **Not done yet:** the accent picker still labels the
   default accent "Mint"; the iOS/macOS (Swift) side is untouched.
 
+- **Profile photo adjust (2026-12-06):** `ui/TargetAvatarCrop.kt`. After picking a photo in Settings, a "Move and scale"
+  screen shows it in a circle: drag to move it in any direction, pinch to zoom (1× to 5×, about the pinch point), Reset,
+  then "Use photo" saves the square behind the circle through upstream's `ProfileAvatarStore` (via a temporary file, so
+  the stored avatar is the same 256 px JPEG). Two `// fork` lines in `SettingsScreen.kt`; `TARGET_AVATAR_CROP = false`
+  restores upstream's save-straight-away. The crop geometry is tested in `TargetForkTest`.
+
 ## Activities and workouts (2026-12-05)
 
 Matt's main use: all-day wear, tracking activities (racquetball, pickleball, tennis, weightlifting about 5x a

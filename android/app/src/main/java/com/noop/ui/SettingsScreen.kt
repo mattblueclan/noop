@@ -883,10 +883,13 @@ fun SettingsScreen(
     // Modern Photo Picker for the optional profile photo (no READ_EXTERNAL_STORAGE permission needed).
     // Returns a single image Uri (or null if cancelled); we decode + downscale + persist off the main
     // thread via ProfileAvatarStore, which updates the live avatar everywhere. Stored only on this phone.
+    var targetCropUri by remember { mutableStateOf<Uri?>(null) } // fork: profile photo move-and-scale step
+    targetCropUri?.let { u -> TargetAvatarCropDialog(u, onDone = { ok -> targetCropUri = null; if (!ok) Toast.makeText(context, "Couldn't use that photo. Try another.", Toast.LENGTH_LONG).show() }, onCancel = { targetCropUri = null }) } // fork
     val avatarPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        if (TARGET_AVATAR_CROP) { targetCropUri = uri; return@rememberLauncherForActivityResult } // fork: adjust first (TargetAvatarCrop.kt)
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 ProfileAvatarStore.setAvatarFromUri(context, uri)

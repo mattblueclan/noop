@@ -45,4 +45,23 @@ class TargetForkTest {
         )
         assertEquals(listOf("Strength"), QuickStartPrefs.suggested(rows, QuickStartKind.WORKOUT, nowSec = now).map { it.name })
     }
+
+    // Profile photo move-and-scale (TargetAvatarCrop.kt)
+
+    @Test fun avatarCropCentredAtNoZoomIsTheMiddleSquare() {
+        val c = TargetAvatarCrop.crop(400, 800, 300f, 1f, 0f, 0f)
+        assertEquals(0f, c.left, 1e-3f); assertEquals(200f, c.top, 1e-3f); assertEquals(400f, c.size, 1e-3f)
+    }
+
+    @Test fun avatarCropFollowsTheDragAndZoom() {
+        // Dragging the photo down as far as it goes shows its top.
+        val (dx, dy) = TargetAvatarCrop.clampOffset(400, 800, 300f, 1f, 0f, 9999f)
+        assertEquals(0f, dx, 1e-3f); assertEquals(150f, dy, 1e-3f)
+        assertEquals(0f, TargetAvatarCrop.crop(400, 800, 300f, 1f, dx, dy).top, 1e-3f)
+        // 2x zoom, centred: half the side, still centred.
+        val z = TargetAvatarCrop.crop(400, 400, 300f, 2f, 0f, 0f)
+        assertEquals(100f, z.left, 1e-3f); assertEquals(200f, z.size, 1e-3f)
+        // No sideways room at 1x on a portrait photo.
+        assertEquals(0f, TargetAvatarCrop.clampOffset(400, 800, 300f, 1f, 50f, 0f).first, 1e-3f)
+    }
 }
