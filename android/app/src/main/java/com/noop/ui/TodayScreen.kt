@@ -6171,7 +6171,7 @@ private fun MetricGrid(
                 spark = w.skinTemp,
             )
         },
-        KeyMetric.BODY_FAT to rememberTargetBodyFat().let { pct -> KeyTileData(stringResource(R.string.target_metric_body_fat), pct?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: NO_DATA, if (pct != null) "%" else "", Palette.accent, null) }, // fork
+        KeyMetric.BODY_FAT to rememberTargetBodyFat().let { t -> KeyTileData(stringResource(R.string.target_metric_body_fat), t.percent?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: NO_DATA, if (t.percent != null) "%" else "", Palette.accent, null, caption = t.caption) }, // fork
     )
 
     // Resolve the enabled tiles to their descriptors (keeping the metric for the tap mapping), dropping

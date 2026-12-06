@@ -138,6 +138,10 @@ Connect), WHOOP for activity.
   `TodayScreen.kt`) shows the newest `body_fat` reading from Health Connect / Apple Health via `TargetBodyFat.kt`;
   the label lives in `res/values/target_strings.xml`. The Key Metrics header drops its "Today · Sat, 5 Dec" overline while
   `TARGET_BRAND_HEADER` is on (one `// fork` edit), since the brand header already shows the date. No Data until the Fitbit scale syncs to Health Connect.
+  Since 2026-12-06 the reading is a live Room query (`data/TargetDao.kt`, registered by one `// fork` line in `WhoopDatabase.kt`),
+  so a sync that brings a new weigh-in updates the tile at once (it used to be read once per screen). The tile's caption says
+  "as of <date>" for an older reading, and when there is none, why: Health Connect's **Body composition** category is not
+  ticked (new installs tick only Recovery, and body fat is never read without it), or no scale has shared a reading yet.
   The Calories tile is the on-device active + resting estimate, which only counts while the MG strap is connected.
 - **Matt's history labels:** WHOOP's "Squash" (529) was really racquetball, logged before WHOOP added
   Racquetball. His "Warm Bath" sessions (hot tub) don't appear by that name in WHOOP's export; they are

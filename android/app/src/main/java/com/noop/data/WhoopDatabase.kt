@@ -73,6 +73,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 abstract class WhoopDatabase : RoomDatabase() {
     abstract fun whoopDao(): WhoopDao
     abstract fun targetLiftDao(): TargetLiftDao // fork: Target's lifting logger (TargetLiftDao.kt)
+    abstract fun targetDao(): TargetDao // fork: Target's tile queries (TargetDao.kt)
 
     /** Read-only, schema-neutral snapshots for the opt-in self-hosted push worker. */
     fun pushDao(): PushDao = PushDao(this)
