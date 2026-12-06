@@ -2077,7 +2077,7 @@ class WhoopRepository(
      * over computed across buckets ([mergeDaily]).
      */
     suspend fun daysMerged(deviceId: String): List<DailyMetric> {
-        val imported = unionByDay(importedSourceIds(deviceId).map { dao.days(it) })
+        val imported = unionByDay(TargetSleepSource.withSleepSource(importedSourceIds(deviceId)).map { dao.days(it) }) // fork
         val computed = unionByDay(computedSourceIds(deviceId).map { dao.days(it) })
         val activityFile = dao.days(ACTIVITY_FILE_SOURCE)
         // H5 (#509): days the user hand-edited the sleep of (the edit lives under the computed source); on
@@ -2114,7 +2114,7 @@ class WhoopRepository(
      */
     fun daysMergedFlow(deviceId: String): Flow<List<DailyMetric>> =
         combine(
-            unionDaysFlow(importedSourceIds(deviceId).map { dao.daysFlow(it) }),
+            unionDaysFlow(TargetSleepSource.withSleepSource(importedSourceIds(deviceId)).map { dao.daysFlow(it) }), // fork
             unionDaysFlow(computedSourceIds(deviceId).map { dao.daysFlow(it) }),
             dao.daysFlow(ACTIVITY_FILE_SOURCE),
             editedSleepSessionsFlow(deviceId),
@@ -2142,7 +2142,7 @@ class WhoopRepository(
      */
     fun recentDaysMergedFlow(deviceId: String): Flow<List<DailyMetric>> =
         combine(
-            unionDaysFlow(importedSourceIds(deviceId).map { dao.recentDaysFlow(it, RECENT_DAYS_CAP) }),
+            unionDaysFlow(TargetSleepSource.withSleepSource(importedSourceIds(deviceId)).map { dao.recentDaysFlow(it, RECENT_DAYS_CAP) }), // fork
             unionDaysFlow(computedSourceIds(deviceId).map { dao.recentDaysFlow(it, RECENT_DAYS_CAP) }),
             dao.recentDaysFlow(ACTIVITY_FILE_SOURCE, RECENT_DAYS_CAP),
             editedSleepSessionsFlow(deviceId),
@@ -2316,7 +2316,8 @@ class WhoopRepository(
         to: String,
         strapDeviceId: String = "my-whoop",
     ): MetricSeriesResolution {
-        val candidates = sourceCandidates(key, preferredSource, strapDeviceId)
+        val candidates = TargetSleepSource.withSleepCandidate( // fork: Target's sleep source first
+            sourceCandidates(key, preferredSource, strapDeviceId), preferredSource, strapDeviceId)
         // First candidate wins per day; later candidates only fill days no earlier one covered.
         // #993 exception inside [resolveFirstWins]: a day held only by a WEAK sleep-total (the bare
         // Health Connect aggregate under "my-whoop" , on the reporter's Pixel a constant 450-min

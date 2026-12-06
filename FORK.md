@@ -160,12 +160,37 @@ Connect), WHOOP for activity.
 - **Tests:** `android/app/src/test/java/com/noop/ui/TargetForkTest.kt` covers the rename rules, the extra
   activities and the one-tap suggestions.
 
-## Oura for sleep (planned 2026-12-05)
+## Oura for sleep (built 2026-12-06)
 
-Matt wants the Oura ring as the sleep source while the WHOOP keeps activity. Nothing is built yet. The plan, the
-code findings behind it and the open questions are in [docs/fork/OURA_SLEEP_PLAN.md](docs/fork/OURA_SLEEP_PLAN.md).
-Short version: route Oura's sleep through Health Connect with a per-install "Sleep source" setting, because the app
-runs only one Bluetooth device at a time and Health Connect sleep currently only fills nights the strap missed.
+Matt wears the Oura ring for sleep and the WHOOP for everything else. Data Sources → **Sleep source** (a card under
+Health Connect, `ui/TargetSleepSourceCard.kt`) picks "WHOOP strap" (default) or an app that shares sleep with Health
+Connect: Oura (`com.ouraring.oura`) plus any other app seen writing sleep in the last 30 days. Pref
+`target.sleepSource` (empty = strap), so each install (the kids') chooses its own. Plan and reasoning:
+[docs/fork/OURA_SLEEP_PLAN.md](docs/fork/OURA_SLEEP_PLAN.md).
+
+- **Import:** `ingest/TargetSleepImport.kt`. During each Health Connect import (manual or auto-sync) the chosen app's
+  sleep records are taken out of upstream's sleep handling (4 `// fork` lines in `HealthConnectImporter.kt`), and its
+  **main night per wake day** (the longest session) replaces everything stored under source id `sleep-hc`
+  (`data/TargetSleepSource.kt`): one `SleepSession` with stages and one `DailyMetric` holding only the sleep group.
+  The rows are only replaced when the sleep read finished. Health Connect sleep is read with the **Recovery**
+  category, so it must be ticked.
+- **Display:** `sleep-hc` is put first in the imported bucket of `daysMerged` / `daysMergedFlow` /
+  `recentDaysMergedFlow`, and first among `resolvedSeries` candidates (4 `// fork` lines in `WhoopRepository.kt`).
+  The per-column coalesce then takes the whole sleep group from the Oura night and every other column (Recovery,
+  Strain, steps) from the WHOOP. The Sleep score is Target's own Rest formula over the Oura stages
+  (`RestScorer.restFromDaily`, neutral consistency term). The Sleep tab, the hosted sleep cards and the Coupled screen
+  swap the WHOOP's night for the Oura night and keep WHOOP naps (`TargetSleepSource.overlaySessions`, one `// fork`
+  call each in `SleepScreen.kt`, `SleepModelLogic.kt`, `CoupledScreen.kt`).
+- **Not changed:** Recovery still uses the WHOOP's overnight HRV, resting HR and sleep window; the learned sleep need
+  comes from the WHOOP's nights; the Health Connect write-back and CSV export never include Oura nights. Oura's own
+  sleep score isn't in Health Connect. A day where Matt hand-edited the WHOOP's sleep keeps his edit.
+- **Off again:** choosing "WHOOP strap" deletes every `sleep-hc` row, so all screens go straight back to the strap;
+  choosing Oura again re-imports from Health Connect. If Oura history in Health Connect overlaps the imported WHOOP
+  history, the Oura nights win those days too.
+- **Tests:** `android/app/src/test/java/com/noop/data/TargetSleepSourceTest.kt`.
+- **Still to check on the phone:** that Oura's records really carry `com.ouraring.oura` and stages (the card lists
+  the apps it finds, with night counts), and how Oura and WHOOP nights compare over a week or two before feeding
+  Oura's sleep window into Recovery.
 
 ## Every session (on any device)
 
@@ -182,13 +207,16 @@ runs only one Bluetooth device at a time and Health Connect sleep currently only
 - Our files that upstream doesn't have: `FORK.md`, `docs/fork/`, `.claude/settings.json`, `Tools/fork/`, `branding/`,
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
-  `android/.../ingest/TargetActivities.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, and the one `@FORK.md`
+  `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
+  `android/.../ui/TargetSleepSourceCard.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`
   (the one-tap row; Key Metrics tiles labelled Charge/Effort like the hero rings instead of Recovery/Strain; the
   "No cardio load yet" note on a card with darker text so it reads on the sky), the clock
-  row and the About wordmark in `SettingsScreen.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`
+  row and the About wordmark in `SettingsScreen.kt`, one width in `WeeklyDigestCard.kt`, two lines in `CoachScreen.kt`,
+  the Sleep source hooks (four lines each in `HealthConnectImporter.kt` and `WhoopRepository.kt`, one call each in
+  `SleepScreen.kt`, `SleepModelLogic.kt` and `CoupledScreen.kt`, one card line in `DataSourcesScreen.kt`)
   (each marked `// fork`), and the rebranded
   strings (handled by `rebrand.mjs --merge`).
 

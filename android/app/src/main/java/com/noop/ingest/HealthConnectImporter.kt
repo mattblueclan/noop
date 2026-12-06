@@ -405,6 +405,7 @@ object HealthConnectImporter {
         // screen (which reads repo.sleepSessions) fell to its empty state. Keep each night's bounds +
         // per-stage minutes here, paired with its wake day for the coveredDays gate at write-out.
         val hcSleepSessions = ArrayList<Pair<String, SleepSession>>()
+        val targetSleep = TargetSleepImport.Collector(context) // fork: Target's sleep source
 
         try {
             // --- Steps ---
@@ -459,11 +460,12 @@ object HealthConnectImporter {
                 b.hrvCount += 1
             }
             // --- Sleep sessions -> per-day total sleep minutes, assigned to the WAKE day ---
-            readSelected(SleepSessionRecord::class) { r ->
+            targetSleep.readOk = readSelected(SleepSessionRecord::class) { r -> // fork: readOk
                 // Wake-day keyed, so the END offset is the right one — but a writer that sets only the
                 // start offset is common, and the start is far better evidence of the sleeper's zone than
                 // the phone's zone at import time. Fall through start before giving up.
                 val day = dayOf(r.endTime, r.endZoneOffset ?: r.startZoneOffset)
+                if (targetSleep.take(day, r)) return@readSelected // fork: the chosen sleep app's night
                 val b = bucket(day)
                 // Prefer summed asleep-stage minutes; fall back to session span when no stages.
                 val asleepMin = asleepMinutes(r)
@@ -859,6 +861,7 @@ object HealthConnectImporter {
             if (workouts.isNotEmpty()) {
                 repo.upsertWorkouts(workouts)
             }
+            targetSleep.store(repo) // fork: replace the stored sleep-app nights
         } catch (e: Exception) {
             return ImportSummary.failure(SOURCE, "Saving Health Connect data failed: ${e.message}")
         }

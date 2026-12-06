@@ -272,8 +272,10 @@ fun SleepScreen(
             // yields to a computed day that has stages) — the SAME rule the browse/CSV path uses via
             // WhoopRepository.mergeSleep. Sort by the EFFECTIVE onset so a hand-edited bedtime orders the
             // night correctly (PR #395).
-            WhoopRepository.mergeSleepRichness(imported, computed) { localEndDay(it.endTs) }
-                .sortedBy { it.effectiveStartTs }
+            com.noop.data.TargetSleepSource.overlaySessions( // fork: the sleep app's night replaces the strap's
+                WhoopRepository.mergeSleepRichness(imported, computed) { localEndDay(it.endTs) },
+                vm.repo.sleepSessionsForDevice(com.noop.data.TargetSleepSource.DEVICE_ID, 0L, now),
+            ).sortedBy { it.effectiveStartTs }
         }.getOrDefault(emptyList())
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
         sleeps = loaded

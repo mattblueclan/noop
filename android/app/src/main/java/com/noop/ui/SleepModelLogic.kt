@@ -356,8 +356,10 @@ internal suspend fun buildHostedSleepModel(
             val offsetSec = (java.util.TimeZone.getDefault().getOffset(ts * 1000) / 1000).toLong()
             return AnalyticsEngine.dayString(ts, offsetSec)
         }
-        WhoopRepository.mergeSleepRichness(imported, computed) { localEndDay(it.endTs) }
-            .sortedBy { it.effectiveStartTs }
+        com.noop.data.TargetSleepSource.overlaySessions( // fork: the sleep app's night replaces the strap's
+            WhoopRepository.mergeSleepRichness(imported, computed) { localEndDay(it.endTs) },
+            repo.sleepSessionsForDevice(com.noop.data.TargetSleepSource.DEVICE_ID, 0L, now),
+        ).sortedBy { it.effectiveStartTs }
     }.getOrDefault(emptyList())
 
     // Learned habitual midsleep (threads the active strap id, as SleepScreen does); null under threshold.

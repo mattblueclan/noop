@@ -1,6 +1,6 @@
 # Plan: Oura ring as Target's sleep source (fork-only)
 
-Status: **planned, nothing built yet** (written 2026-12-05). Matt wants an Oura ring for sleep while the
+Status: **built 2026-12-06** (option A; see FORK.md "Oura for sleep" for what shipped). Written 2026-12-05. Matt wants an Oura ring for sleep while the
 WHOOP 5.0 MG keeps doing activity, strain and calories (FORK.md, "Activities and workouts").
 
 ## What the code already has
@@ -49,7 +49,12 @@ WHOOP 5.0 MG keeps doing activity, strain and calories (FORK.md, "Activities and
 6. **Tests and checks:** unit tests for the origin filter and the setting (`TargetForkTest.kt` or a new
    test file), plus a check on the phone with real Oura nights before calling it done.
 
-## Questions for Matt
+## Questions for Matt (answered 2026-12-06)
+
+Ring set up and syncing to Health Connect; Sleep ring = a Target-computed score from Oura's stages; main night
+only (naps stay with the WHOOP).
+
+Original questions:
 
 - Does he have the Oura ring yet, and which generation? Is it set up in the Oura app?
 - Sleep ring: a Target-computed score from Oura's stages, or hours slept?

@@ -647,6 +647,8 @@ fun DataSourcesScreen(vm: AppViewModel) {
         }
         }
 
+        item { TargetSleepSourceCard(vm.repo, busy = busy, onImport = { startHealthConnect() }) } // fork: Sleep source
+
         // --- Nutrition CSV (calories / macros / body weight) ---
         item {
         SourceCard(

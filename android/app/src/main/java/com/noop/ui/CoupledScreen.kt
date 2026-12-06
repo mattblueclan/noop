@@ -106,7 +106,10 @@ fun CoupledScreen(
             val imported = vm.repo.sleepSessionsUnion(vm.activeStrapId, 0L, now)
             val computed = vm.repo.computedSleepSessionsUnion(vm.activeStrapId, 0L, now)
             val importedEnds = imported.map { it.endTs }.toHashSet()
-            (imported + computed.filter { it.endTs !in importedEnds }).sortedBy { it.effectiveStartTs }
+            com.noop.data.TargetSleepSource.overlaySessions( // fork: the sleep app's night replaces the strap's
+                imported + computed.filter { it.endTs !in importedEnds },
+                vm.repo.sleepSessionsForDevice(com.noop.data.TargetSleepSource.DEVICE_ID, 0L, now),
+            ).sortedBy { it.effectiveStartTs }
         }.getOrDefault(emptyList())
     }
 
