@@ -88,7 +88,7 @@ enum class QuickStartKind(val key: String, val title: String, val noun: String, 
 
 object QuickStartPrefs {
     /** Five picks per grid; the sixth slot is always the "Select…" tile for the full list. */
-    const val MAX = 5
+    const val MAX = 4
 
     /** The user's saved list for [kind], or null when they have never edited it. */
     fun saved(context: Context, kind: QuickStartKind): List<String>? =
@@ -148,7 +148,7 @@ object QuickStartPrefs {
 }
 
 /** Glyphs for Target's added activities, which the shared sport icon map doesn't know. */
-private fun quickStartIcon(name: String): ImageVector = when (name) {
+internal fun quickStartIcon(name: String): ImageVector = when (name) {
     "Sauna" -> Icons.Filled.Whatshot
     "Hot tub" -> Icons.Filled.HotTub
     "Yard work/Gardening" -> Icons.Filled.Yard
@@ -158,7 +158,7 @@ private fun quickStartIcon(name: String): ImageVector = when (name) {
 }
 
 /** Short tile label: "Yard work/Gardening" reads as "Yard work" on a small button. */
-private fun quickStartLabel(name: String): String = name.substringBefore('/')
+internal fun quickStartLabel(name: String): String = name.substringBefore('/')
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -204,9 +204,8 @@ fun TargetQuickStart(vm: AppViewModel) {
         }
         QuickStartGrid(QuickStartKind.ACTIVITY, workouts, active?.sport?.name) { start(it) }
         Spacer(Modifier.size(TARGET_SECTION_GAP - Metrics.space8 * 2))
-        TargetRoutinesRow(vm, onOpenSession = { showLift = true }) // lifting routines (TargetLiftLog.kt)
-        Spacer(Modifier.size(TARGET_SECTION_GAP - Metrics.space8 * 2))
-        QuickStartGrid(QuickStartKind.WORKOUT, workouts, active?.sport?.name) { start(it) }
+        // Start Workout…: the most-used lifting routines, topped up with workout types (TargetLiftLog.kt).
+        TargetWorkoutGrid(vm, workouts, active?.sport?.name, onOpenSession = { showLift = true }) { start(it) }
     }
     if (showLift) TargetLiftSessionDialog(vm, onClose = { showLift = false })
 
@@ -284,7 +283,7 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
 }
 
 @Composable
-private fun QuickStartTile(
+internal fun QuickStartTile(
     label: String,
     icon: ImageVector,
     highlighted: Boolean,
@@ -312,7 +311,7 @@ private fun QuickStartTile(
 
 /** The "Select…" tile's list: every sport of [kind], searchable; a tap starts that one. */
 @Composable
-private fun QuickStartPicker(kind: QuickStartKind, onDismiss: () -> Unit, onPick: (Sport) -> Unit) {
+internal fun QuickStartPicker(kind: QuickStartKind, onDismiss: () -> Unit, onPick: (Sport) -> Unit) {
     var query by remember { mutableStateOf("") }
     val all = WorkoutSport.all.filter { kind.accepts(it) && it.name.contains(query, ignoreCase = true) }
     val scroll = rememberScrollState()

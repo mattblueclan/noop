@@ -2,6 +2,9 @@
 <!-- Fork-only (Target) strings that upstream has no resource for. -->
 <resources>
     <string name="target_metric_body_fat">Body Fat</string>
+    <string name="target_metric_burned">Burned</string>
+    <string name="target_metric_activity">Activity</string>
+    <string name="target_activity_above">above %1$d bpm</string>
     <string name="target_body_fat_as_of">as of %1$s</string>
     <string name="target_body_fat_turn_on">Data Sources → Health Connect: tick Body composition</string>
     <string name="target_body_fat_none">No scale reading in Health Connect yet</string>

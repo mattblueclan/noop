@@ -57,4 +57,13 @@ class TargetLiftTest {
         assertEquals("185 × 8, 185 × 8, 12 reps",
             TargetLift.summary(listOf(set(1, kg, 8), set(2, kg, 8), set(3, null, 12)), pounds = true))
     }
+
+    @Test fun routinesRankByUseThenRecency() {
+        fun r(id: String, upd: Long) = LiftProgramRow(id = id, deviceId = "d", name = id, createdAt = 0, updatedAt = upd)
+        val ranked = TargetLift.rankRoutines(
+            listOf(r("legs", 9), r("chest", 1), r("back", 2), r("new", 50)),
+            listOf(TargetRoutineUse("chest", 5, 100), TargetRoutineUse("back", 5, 200), TargetRoutineUse("legs", 1, 300)),
+        )
+        assertEquals(listOf("back", "chest", "legs", "new"), ranked.map { it.id })
+    }
 }

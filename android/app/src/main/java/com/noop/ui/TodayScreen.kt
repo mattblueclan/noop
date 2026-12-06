@@ -697,7 +697,7 @@ fun TodayScreen(
                 r.activeKcal?.takeIf { it > 0 }?.let { imported.putIfAbsent(r.day, it) }
             }
             (onDevice.keys + imported.keys)
-                .mapNotNull { day -> (imported[day] ?: onDevice[day])?.let { day to it } }.toMap()
+                .mapNotNull { day -> (if (TARGET_CALORIES_STRAP_FIRST) onDevice[day] ?: imported[day] else imported[day] ?: onDevice[day])?.let { day to it } }.toMap() // fork: Calories = strap total when it has one
         }.getOrDefault(emptyMap())
     }
 
@@ -781,7 +781,7 @@ fun TodayScreen(
     // S5: the Key Metrics grid caps at the first METRICS_COLLAPSED_CAP tiles behind a "Show all metrics"
     // expander, and the Data Sources footer collapses to a single "Synced from: ..." line. Both default
     // collapsed and are NOT persisted, so the home screen reopens compact. Mirrors iOS.
-    var metricsExpanded by remember { mutableStateOf(false) }
+    var metricsExpanded by remember { mutableStateOf(TARGET_KEY_METRICS_EXPANDED) } // fork: show every tile (Burned/Activity/Weight row)
     var sourcesExpanded by remember { mutableStateOf(false) }
 
     // Per-card "dismissed into the inbox" flags for the two Today info-cards. A small × on each card
@@ -1826,6 +1826,7 @@ fun TodayScreen(
                                     importedStepsForDay = importedStepsForDay,
                                     estimatedStepsForDay = stepsEstForDay,
                                     caloriesForDay = caloriesByDay[selectedDayKey],
+                                    targetDayKey = selectedDayKey, // fork: Burned/Activity tiles
                                     caloriesSpark = caloriesSpark,                    // #616: imported-first trend
                                     stepActivityClassForDay = stepActivityClassForDay,
                                     stepsEstimateCaption = stepsEstimateCaption(profileStore),
@@ -5951,6 +5952,7 @@ private fun MetricGrid(
     // activeKcal ?: NOOP's on-device estimate), so the Calories tile matches the card + detail instead of
     // reading the on-device estimate alone (which left it NO_DATA / inconsistent). Mirrors the steps params.
     caloriesForDay: Double? = null,
+    targetDayKey: String? = null, // fork: Burned/Activity tiles (TargetDayActivity.kt)
     // #616: the Calories tile's imported-first 14-day trend (see caloriesSpark above) — threaded like
     // restSpark because it isn't a plain DailyMetric column (it unions the imported + on-device series).
     caloriesSpark: List<Double> = emptyList(),
@@ -6172,7 +6174,10 @@ private fun MetricGrid(
             )
         },
         KeyMetric.BODY_FAT to rememberTargetBodyFat().let { t -> KeyTileData(stringResource(R.string.target_metric_body_fat), t.percent?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: NO_DATA, if (t.percent != null) "%" else "", Palette.accent, null, caption = t.caption) }, // fork
-    )
+    ) + rememberTargetDayActivity(targetDayKey, d?.restingHr ?: carriedDay?.restingHr, isToday, d).let { f -> mapOf( // fork: Burned + Activity
+        KeyMetric.BURNED to KeyTileData(stringResource(R.string.target_metric_burned), f?.burnedKcal?.let { intString(it) } ?: NO_DATA, if (f?.burnedKcal != null) "kcal" else "", Palette.metricAmber, null),
+        KeyMetric.ACTIVITY to KeyTileData(stringResource(R.string.target_metric_activity), f?.activeSeconds?.let { TargetDayActivity.formatHours(it) } ?: NO_DATA, if (f?.activeSeconds != null) "h" else "", Palette.accent, null, caption = f?.let { stringResource(R.string.target_activity_above, it.thresholdBpm) }),
+    ) }
 
     // Resolve the enabled tiles to their descriptors (keeping the metric for the tap mapping), dropping
     // any unknown key defensively.
@@ -6194,6 +6199,7 @@ private fun MetricGrid(
         KeyMetric.CALORIES -> ({ onOpenMetric("active_kcal") })
         KeyMetric.WEIGHT -> null
         KeyMetric.BODY_FAT -> null // fork
+        KeyMetric.BURNED, KeyMetric.ACTIVITY -> null // fork
         // Same "skin" vital_detail key `dashboardCardMetricKey(DashboardCard.SKIN_TEMP)` already routes
         // to — confirmed a working destination there, so this tile opens the SAME screen "Your Cards"
         // already does, not a new/unverified route.
@@ -6296,6 +6302,8 @@ private fun keyMetricIcon(metric: KeyMetric): ImageVector = when (metric) {
     // Same glyph the sibling "Your Cards" tile (DashboardCard.SKIN_TEMP) already uses.
     KeyMetric.SKIN_TEMP -> Icons.Filled.Thermostat
     KeyMetric.BODY_FAT -> Icons.Filled.MonitorWeight // fork
+    KeyMetric.BURNED -> Icons.Filled.LocalFireDepartment // fork
+    KeyMetric.ACTIVITY -> TargetDayActivity.icon // fork
 }
 
 /**

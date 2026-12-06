@@ -25,6 +25,15 @@ interface TargetLiftDao {
     @Upsert
     suspend fun upsertProgram(row: LiftProgramRow)
 
+    /** How often each routine was run since [since] (epoch s) and when last: Today's Start Workout order. */
+    @Query(
+        """
+        SELECT programId AS id, COUNT(*) AS count, MAX(startTs) AS lastTs FROM liftSession
+        WHERE deviceId = :deviceId AND programId IS NOT NULL AND startTs >= :since GROUP BY programId
+        """
+    )
+    suspend fun routineUse(deviceId: String, since: Long): List<TargetRoutineUse>
+
     @Query("UPDATE liftProgram SET archived = 1, updatedAt = :now WHERE id = :id")
     suspend fun archiveProgram(id: String, now: Long)
 
@@ -107,6 +116,9 @@ interface TargetLiftDao {
     )
     suspend fun historyFor(deviceId: String, exercise: String): List<LiftSetWithStart>
 }
+
+/** One routine's use count and last start (epoch s). */
+data class TargetRoutineUse(val id: String, val count: Int, val lastTs: Long)
 
 /** A set plus the start of the session it belongs to (for exercise history). */
 data class LiftSetWithStart(

@@ -2657,7 +2657,7 @@ internal suspend fun buildSeriesVitalDetail(vm: AppViewModel, key: String): Vita
             title = uiString(R.string.l10n_health_screen_active_energy_2d3288f9),
             unit = "kcal",
             color = Palette.metricAmber,
-            readings = mergeReadings(imported, real),   // imported wins its day, else on-device estimate
+            readings = if (TARGET_CALORIES_STRAP_FIRST) mergeReadings(real, imported) else mergeReadings(imported, real), // fork: strap total first, like Today's Calories tile
             format = { it.roundToInt().toString() },
         )
     }

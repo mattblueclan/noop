@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -72,13 +73,20 @@ import java.util.Locale
 
 /**
  * Fork: the lifting logger's screens other than the running session ([TargetLiftSession.kt]):
- *  - [TargetRoutinesRow]: "Routines" on Today, above Start Workout. One tap starts a routine.
+ *  - [TargetWorkoutGrid]: Today's "Start Workout…": the four most-used routines (topped up with workout
+ *    types until there are four routines) and a bottom-right "Select…". One tap starts a routine.
  *  - the Lift Log (Manage): routines, units, recent sessions with volume against recent weeks.
  *  - the routine editor and a session's detail.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TargetRoutinesRow(vm: AppViewModel, onOpenSession: () -> Unit) {
+fun TargetWorkoutGrid(
+    vm: AppViewModel,
+    workouts: List<com.noop.data.WorkoutRow>,
+    activeSport: String?,
+    onOpenSession: () -> Unit,
+    startSport: (com.noop.analytics.Sport) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val live by TargetLiftController.live.collectAsStateWithLifecycle()
@@ -86,12 +94,13 @@ fun TargetRoutinesRow(vm: AppViewModel, onOpenSession: () -> Unit) {
     var routines by remember { mutableStateOf<List<LiftProgramRow>>(emptyList()) }
     var revision by remember { mutableStateOf(0) }
     var showLog by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<LiftProgramRow?>(null) }
+    var selecting by remember { mutableStateOf(false) }
+    var pickingType by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var busyWorkout by remember { mutableStateOf(false) }
 
-    LaunchedEffect(revision, vm.deviceId) {
-        routines = runCatching { TargetLiftStore.from(context).routines(vm.deviceId) }.getOrDefault(emptyList())
+    LaunchedEffect(revision, vm.deviceId, live == null) {
+        routines = runCatching { TargetLiftStore.from(context).rankedRoutines(vm.deviceId) }.getOrDefault(emptyList())
     }
     // Rebuild a session after a relaunch, and close it if its workout is ended from elsewhere.
     LaunchedEffect(active == null) {
@@ -99,8 +108,21 @@ fun TargetRoutinesRow(vm: AppViewModel, onOpenSession: () -> Unit) {
         else if (TargetLiftController.live.value != null) TargetLiftController.workoutEnded(context)
     }
 
+    fun startRoutine(id: String?) {
+        when {
+            live != null -> onOpenSession()
+            active != null -> busyWorkout = true
+            else -> scope.launch { TargetLiftController.start(context, vm, id); onOpenSession() }
+        }
+    }
+
+    val topRoutines = routines.take(QuickStartPrefs.MAX)
+    val types = remember(workouts, topRoutines.size) {
+        QuickStartPrefs.resolve(context, workouts, QuickStartKind.WORKOUT).take(QuickStartPrefs.MAX - topRoutines.size)
+    }
+
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Routines", style = NoopType.headline, color = Palette.textPrimary)
+        Text(QuickStartKind.WORKOUT.title, style = NoopType.headline, color = Palette.textPrimary)
         Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier
@@ -120,33 +142,45 @@ fun TargetRoutinesRow(vm: AppViewModel, onOpenSession: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Metrics.space8),
         maxItemsInEachRow = 2,
     ) {
-        routines.forEach { r ->
-            RoutineTile(
-                label = r.name,
-                icon = Icons.Filled.FitnessCenter,
-                highlighted = live?.session?.programId == r.id,
-                modifier = Modifier.weight(1f),
-            ) {
-                when {
-                    live != null -> onOpenSession()
-                    active != null -> busyWorkout = true
-                    else -> scope.launch { TargetLiftController.start(context, vm, r.id); onOpenSession() }
-                }
+        topRoutines.forEach { r ->
+            QuickStartTile(r.name, Icons.Filled.FitnessCenter, live?.session?.programId == r.id, Modifier.weight(1f)) {
+                startRoutine(r.id)
             }
         }
-        if (routines.size % 2 == 1) Spacer(Modifier.weight(1f))
-        RoutineTile(if (routines.isEmpty()) "Create a routine" else "New routine", Icons.Filled.Add, false, Modifier.weight(1f)) {
-            creating = true
-        }
-        RoutineTile("Empty session", Icons.Filled.FitnessCenter, false, Modifier.weight(1f)) {
-            when {
-                live != null -> onOpenSession()
-                active != null -> busyWorkout = true
-                else -> scope.launch { TargetLiftController.start(context, vm, null); onOpenSession() }
+        types.forEach { sport ->
+            QuickStartTile(quickStartLabel(sport.name), quickStartIcon(sport.name), activeSport == sport.name && live == null, Modifier.weight(1f)) {
+                startSport(sport)
             }
         }
+        // "Select…" is always the bottom-right tile: with an even number of picks, a gap fills the left.
+        if ((topRoutines.size + types.size) % 2 == 0) Spacer(Modifier.weight(1f))
+        QuickStartTile("Select…", Icons.Filled.Search, false, Modifier.weight(1f)) { selecting = true }
     }
 
+    if (selecting) {
+        AlertDialog(
+            onDismissRequest = { selecting = false },
+            title = { Text(QuickStartKind.WORKOUT.title) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    if (routines.isNotEmpty()) item {
+                        Text("Routines", style = NoopType.footnote, color = Palette.textSecondary, modifier = Modifier.padding(vertical = Metrics.space4))
+                    }
+                    items(routines, key = { it.id }) { r ->
+                        SelectRow(r.name, Icons.Filled.FitnessCenter) { selecting = false; startRoutine(r.id) }
+                    }
+                    item { SelectRow(if (routines.isEmpty()) "Create a routine" else "New routine", Icons.Filled.Add) { selecting = false; creating = true } }
+                    item { SelectRow("Empty lifting session", Icons.Filled.FitnessCenter) { selecting = false; startRoutine(null) } }
+                    item { SelectRow("Other workout types…", Icons.Filled.Search) { selecting = false; pickingType = true } }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { OutlinedButton(onClick = { selecting = false }) { Text("Cancel") } },
+        )
+    }
+    if (pickingType) {
+        QuickStartPicker(QuickStartKind.WORKOUT, onDismiss = { pickingType = false }, onPick = { pickingType = false; startSport(it) })
+    }
     if (busyWorkout) {
         AlertDialog(
             onDismissRequest = { busyWorkout = false },
@@ -158,37 +192,20 @@ fun TargetRoutinesRow(vm: AppViewModel, onOpenSession: () -> Unit) {
     if (showLog) {
         TargetLiftLogDialog(vm, onClose = { showLog = false; revision++ })
     }
-    if (creating || editing != null) {
-        TargetRoutineEditorDialog(
-            deviceId = vm.deviceId,
-            routine = editing,
-            onClose = { creating = false; editing = null; revision++ },
-        )
+    if (creating) {
+        TargetRoutineEditorDialog(deviceId = vm.deviceId, routine = null, onClose = { creating = false; revision++ })
     }
 }
 
 @Composable
-private fun RoutineTile(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    highlighted: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(Metrics.cornerSm)
+private fun SelectRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        modifier = modifier
-            .heightIn(min = 52.dp)
-            .background(if (highlighted) Palette.accent else Palette.surfaceRaised, shape)
-            .border(1.dp, if (highlighted) Palette.accent else Palette.hairline, shape)
-            .clickable(onClickLabel = label, onClick = onClick)
-            .padding(horizontal = Metrics.space10, vertical = Metrics.space10),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Metrics.space10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val ink = if (highlighted) Palette.surfaceBase else Palette.textPrimary
-        Icon(icon, contentDescription = null, tint = if (highlighted) ink else Palette.accent, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(Metrics.space8))
-        Text(label, style = NoopType.subhead, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Icon(icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Metrics.space12))
+        Text(label, style = NoopType.body, color = Palette.textPrimary)
     }
 }
 

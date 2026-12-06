@@ -64,4 +64,42 @@ class TargetForkTest {
         // No sideways room at 1x on a portrait photo.
         assertEquals(0f, TargetAvatarCrop.clampOffset(400, 800, 300f, 1f, 50f, 0f).first, 1e-3f)
     }
+
+    // Burned / Activity tiles (TargetDayActivity.kt)
+
+    private fun hr(from: Long, to: Long, bpm: Int, step: Long = 1) = (from until to step step).map { it to bpm }
+
+    @Test fun activityCountsSustainedBoutsWithShortDips() {
+        // 10 min at 130, a 90 s dip at 95 (between sets), 5 min at 125: one bout, the dip included.
+        val s = hr(0, 600, 130) + hr(600, 690, 95) + hr(690, 990, 125)
+        assertEquals(990L, TargetDayActivity.activeSeconds(s, 105.0))
+    }
+
+    @Test fun activityDropsBlipsAndSplitsOnLongDipsAndGaps() {
+        // A 60 s stair blip doesn't count.
+        assertEquals(0L, TargetDayActivity.activeSeconds(hr(0, 300, 80) + hr(300, 360, 120) + hr(360, 600, 80), 105.0))
+        // A 5 min dip splits two 3 min bouts; both count, the dip doesn't.
+        assertEquals(360L, TargetDayActivity.activeSeconds(hr(0, 180, 120) + hr(180, 480, 90) + hr(480, 660, 120), 105.0))
+        // Strap off for 10 min ends a bout: each side is only 90 s, so neither counts.
+        assertEquals(0L, TargetDayActivity.activeSeconds(hr(0, 90, 120) + hr(690, 780, 120), 105.0))
+    }
+
+    @Test fun activityThresholdAndFormat() {
+        assertEquals(104.0, TargetDayActivity.thresholdBpm(60.0, 170.0), 1e-9)
+        assertEquals("1.50", TargetDayActivity.formatHours(5400))
+        assertEquals("0.00", TargetDayActivity.formatHours(0))
+    }
+
+    @Test fun newTilesGoUnderTheirPartners() {
+        val row = listOf(KeyMetric.CHARGE, KeyMetric.EFFORT, KeyMetric.WEIGHT, KeyMetric.CALORIES, KeyMetric.STEPS, KeyMetric.BODY_FAT)
+        assertEquals(
+            listOf(KeyMetric.CHARGE, KeyMetric.EFFORT, KeyMetric.CALORIES, KeyMetric.STEPS, KeyMetric.BODY_FAT,
+                KeyMetric.BURNED, KeyMetric.ACTIVITY, KeyMetric.WEIGHT),
+            TargetKeyTiles.place(row),
+        )
+        assertEquals(
+            listOf(KeyMetric.STEPS, KeyMetric.ACTIVITY, KeyMetric.CALORIES, KeyMetric.BURNED, KeyMetric.WEIGHT),
+            TargetKeyTiles.place(listOf(KeyMetric.STEPS, KeyMetric.CALORIES)),
+        )
+    }
 }

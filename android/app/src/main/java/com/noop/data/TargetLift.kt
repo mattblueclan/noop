@@ -100,6 +100,16 @@ object TargetLift {
         )
 
     fun newId(): String = UUID.randomUUID().toString()
+
+    /** Routines most-used first (sessions in the window), then most recently run, then most recently edited. */
+    fun rankRoutines(routines: List<LiftProgramRow>, use: List<TargetRoutineUse>): List<LiftProgramRow> {
+        val byId = use.associateBy { it.id }
+        return routines.sortedWith(
+            compareByDescending<LiftProgramRow> { byId[it.id]?.count ?: 0 }
+                .thenByDescending { byId[it.id]?.lastTs ?: 0L }
+                .thenByDescending { it.updatedAt }
+        )
+    }
 }
 
 /** One exercise line of a routine as the editor works with it (targets in kg). */
@@ -120,6 +130,10 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
     private fun now() = System.currentTimeMillis() / 1000L
 
     suspend fun routines(deviceId: String) = dao.programs(deviceId)
+
+    /** Routines ranked for Today's Start Workout grid: most-run in the last year first. */
+    suspend fun rankedRoutines(deviceId: String): List<LiftProgramRow> =
+        TargetLift.rankRoutines(dao.programs(deviceId), dao.routineUse(deviceId, now() - 365L * 86_400L))
 
     suspend fun routineLines(programId: String): List<TargetRoutineLine> =
         dao.programItems(programId).map {

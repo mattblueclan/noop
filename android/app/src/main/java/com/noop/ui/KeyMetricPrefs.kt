@@ -37,7 +37,8 @@ enum class KeyMetric(val raw: String, @StringRes val titleRes: Int) {
     // to defaultOrder below, so an existing user's saved layout (and a fresh install's default) is
     // byte-identical to before; only opts in via the layout editor.
     SKIN_TEMP("skinTemp", R.string.today_card_skin_temp),
-    BODY_FAT("bodyFat", R.string.target_metric_body_fat); // fork: Target's smart-scale tile (TargetBodyFat.kt)
+    BODY_FAT("bodyFat", R.string.target_metric_body_fat), // fork: Target's smart-scale tile (TargetBodyFat.kt)
+    BURNED("burned", R.string.target_metric_burned), ACTIVITY("activity", R.string.target_metric_activity); // fork: TargetDayActivity.kt
 
     companion object {
         fun fromRaw(raw: String?): KeyMetric? = entries.firstOrNull { it.raw == raw }
@@ -84,7 +85,7 @@ object KeyMetricPrefs {
 
     /** The enabled tiles in display order. An empty/unset string yields the full default order. */
     fun enabled(context: Context): List<KeyMetric> =
-        decodeEnabled(NoopPrefs.of(context).getString(KEY_LAYOUT, null))
+        decodeEnabled(TargetKeyTiles.migrate(context, NoopPrefs.of(context).getString(KEY_LAYOUT, null))) // fork: one-time Burned/Activity/Weight placement
 
     /** Persist the enabled tiles in order. Disabled tiles are simply omitted from the stored string. */
     fun setEnabled(context: Context, metrics: List<KeyMetric>) {
