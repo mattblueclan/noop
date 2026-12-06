@@ -44,10 +44,9 @@ class TargetSleepSourceTest {
     @Test fun sessionRowStagesJson() {
         val s = TargetSleepSource.sessionRow(night("2026-12-06", 1_000_000, 8.0, light = 240.0, deep = 90.0, rem = 100.0, awake = 50.0))
         assertEquals(id, s.deviceId)
-        assertEquals(
-            """[{"stage":"light","min":240},{"stage":"deep","min":90},{"stage":"rem","min":100},{"stage":"awake","min":50}]""",
-            s.stagesJSON!!.replace(".0", ""),
-        )
+        val arr = org.json.JSONArray(s.stagesJSON!!)
+        val got = (0 until arr.length()).map { arr.getJSONObject(it).let { o -> o.getString("stage") to o.getDouble("min") } }
+        assertEquals(listOf("light" to 240.0, "deep" to 90.0, "rem" to 100.0, "awake" to 50.0), got)
     }
 
     @Test fun sleepSourceIsFirstInTheImportedBucket() {
