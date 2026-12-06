@@ -169,6 +169,8 @@ fun TargetQuickStart(vm: AppViewModel) {
     LaunchedEffect(Unit) { if (vm.workouts.value.isEmpty()) vm.loadWorkouts() }
 
     var showLive by remember { mutableStateOf(false) }
+    var showLift by remember { mutableStateOf(false) }
+    val liftLive by TargetLiftController.live.collectAsStateWithLifecycle()
     var pendingGps by remember { mutableStateOf<Sport?>(null) }
 
     val startWithGps = rememberRequestLocation { granted ->
@@ -178,7 +180,7 @@ fun TargetQuickStart(vm: AppViewModel) {
     }
 
     fun start(sport: Sport) {
-        if (active != null) { showLive = true; return }
+        if (active != null) { if (liftLive != null) showLift = true else showLive = true; return }
         RecentSportsPrefs.record(context, sport.name)
         if (sport.isDistanceSport) {
             pendingGps = sport
@@ -193,17 +195,20 @@ fun TargetQuickStart(vm: AppViewModel) {
     Column(Modifier.padding(top = TARGET_SECTION_GAP - TODAY_ROW_GAP), verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
         active?.let { w ->
             QuickStartTile(
-                label = "${quickStartLabel(w.sport.name)} in progress. Tap to open",
+                label = "${liftLive?.title ?: quickStartLabel(w.sport.name)} in progress. Tap to open",
                 icon = quickStartIcon(w.sport.name),
                 highlighted = true,
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { showLive = true },
+                onClick = { if (liftLive != null) showLift = true else showLive = true },
             )
         }
         QuickStartGrid(QuickStartKind.ACTIVITY, workouts, active?.sport?.name) { start(it) }
         Spacer(Modifier.size(TARGET_SECTION_GAP - Metrics.space8 * 2))
+        TargetRoutinesRow(vm, onOpenSession = { showLift = true }) // lifting routines (TargetLiftLog.kt)
+        Spacer(Modifier.size(TARGET_SECTION_GAP - Metrics.space8 * 2))
         QuickStartGrid(QuickStartKind.WORKOUT, workouts, active?.sport?.name) { start(it) }
     }
+    if (showLift) TargetLiftSessionDialog(vm, onClose = { showLift = false })
 
     if (showLive) {
         Dialog(

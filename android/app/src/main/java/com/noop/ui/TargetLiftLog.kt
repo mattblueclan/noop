@@ -1,0 +1,546 @@
+package com.noop.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.noop.data.LiftProgramRow
+import com.noop.data.LiftSessionRow
+import com.noop.data.LiftSetEntity
+import com.noop.data.TargetLift
+import com.noop.data.TargetLiftStore
+import com.noop.data.TargetRoutineLine
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Fork: the lifting logger's screens other than the running session ([TargetLiftSession.kt]):
+ *  - [TargetRoutinesRow]: "Routines" on Today, above Start Workout. One tap starts a routine.
+ *  - the Lift Log (Manage): routines, units, recent sessions with volume against recent weeks.
+ *  - the routine editor and a session's detail.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TargetRoutinesRow(vm: AppViewModel, onOpenSession: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val live by TargetLiftController.live.collectAsStateWithLifecycle()
+    val active by vm.activeWorkout.collectAsStateWithLifecycle()
+    var routines by remember { mutableStateOf<List<LiftProgramRow>>(emptyList()) }
+    var revision by remember { mutableStateOf(0) }
+    var showLog by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<LiftProgramRow?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var busyWorkout by remember { mutableStateOf(false) }
+
+    LaunchedEffect(revision, vm.deviceId) {
+        routines = runCatching { TargetLiftStore.from(context).routines(vm.deviceId) }.getOrDefault(emptyList())
+    }
+    // Rebuild a session after a relaunch, and close it if its workout is ended from elsewhere.
+    LaunchedEffect(active == null) {
+        if (active != null) TargetLiftController.resume(context, vm)
+        else if (TargetLiftController.live.value != null) TargetLiftController.workoutEnded(context)
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Routines", style = NoopType.headline, color = Palette.textPrimary)
+        Spacer(Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(Metrics.cornerSm))
+                .clickable(onClickLabel = "Manage routines") { showLog = true }
+                .padding(horizontal = Metrics.space6, vertical = Metrics.space4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(Metrics.space4))
+            Text("Manage", style = NoopType.subhead, color = Palette.accent)
+        }
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
+        verticalArrangement = Arrangement.spacedBy(Metrics.space8),
+        maxItemsInEachRow = 2,
+    ) {
+        routines.forEach { r ->
+            RoutineTile(
+                label = r.name,
+                icon = Icons.Filled.FitnessCenter,
+                highlighted = live?.session?.programId == r.id,
+                modifier = Modifier.weight(1f),
+            ) {
+                when {
+                    live != null -> onOpenSession()
+                    active != null -> busyWorkout = true
+                    else -> scope.launch { TargetLiftController.start(context, vm, r.id); onOpenSession() }
+                }
+            }
+        }
+        if (routines.size % 2 == 1) Spacer(Modifier.weight(1f))
+        RoutineTile(if (routines.isEmpty()) "Create a routine" else "New routine", Icons.Filled.Add, false, Modifier.weight(1f)) {
+            creating = true
+        }
+        RoutineTile("Empty session", Icons.Filled.FitnessCenter, false, Modifier.weight(1f)) {
+            when {
+                live != null -> onOpenSession()
+                active != null -> busyWorkout = true
+                else -> scope.launch { TargetLiftController.start(context, vm, null); onOpenSession() }
+            }
+        }
+    }
+
+    if (busyWorkout) {
+        AlertDialog(
+            onDismissRequest = { busyWorkout = false },
+            title = { Text("A workout is already running") },
+            text = { Text("End it first (tap the \"in progress\" tile), then start the routine.") },
+            confirmButton = { Button(onClick = { busyWorkout = false }) { Text("OK") } },
+        )
+    }
+    if (showLog) {
+        TargetLiftLogDialog(vm, onClose = { showLog = false; revision++ })
+    }
+    if (creating || editing != null) {
+        TargetRoutineEditorDialog(
+            deviceId = vm.deviceId,
+            routine = editing,
+            onClose = { creating = false; editing = null; revision++ },
+        )
+    }
+}
+
+@Composable
+private fun RoutineTile(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    highlighted: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(Metrics.cornerSm)
+    Row(
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .background(if (highlighted) Palette.accent else Palette.surfaceRaised, shape)
+            .border(1.dp, if (highlighted) Palette.accent else Palette.hairline, shape)
+            .clickable(onClickLabel = label, onClick = onClick)
+            .padding(horizontal = Metrics.space10, vertical = Metrics.space10),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val ink = if (highlighted) Palette.surfaceBase else Palette.textPrimary
+        Icon(icon, contentDescription = null, tint = if (highlighted) ink else Palette.accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(Metrics.space8))
+        Text(label, style = NoopType.subhead, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// MARK: - Lift Log
+
+@Composable
+private fun FullScreen(title: String, onClose: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Metrics.space8, vertical = Metrics.space8),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close", tint = Palette.textPrimary) }
+                    Text(title, style = NoopType.title2, color = Palette.textPrimary, modifier = Modifier.weight(1f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    actions()
+                }
+                content()
+            }
+        }
+    }
+}
+
+/** One finished session with its sets, for the Lift Log list. */
+private data class SessionSummary(val session: LiftSessionRow, val sets: List<LiftSetEntity>, val volumeKg: Double?, val vsRecent: Double?)
+
+/**
+ * Volume against the same routine's previous (up to 4) sessions: +0.15 = 15% more. Null without history.
+ * [older] is newest first and excludes the session itself.
+ */
+internal fun volumeVsRecent(volumeKg: Double?, older: List<Double?>): Double? {
+    val v = volumeKg ?: return null
+    val prior = older.filterNotNull().filter { it > 0.0 }.take(4)
+    if (prior.isEmpty()) return null
+    return v / prior.average() - 1.0
+}
+
+@Composable
+private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { TargetLiftStore.from(context) }
+    var pounds by remember { mutableStateOf(TargetLift.usesPounds(context)) }
+    var routines by remember { mutableStateOf<List<LiftProgramRow>>(emptyList()) }
+    var sessions by remember { mutableStateOf<List<SessionSummary>>(emptyList()) }
+    var revision by remember { mutableStateOf(0) }
+    var editing by remember { mutableStateOf<LiftProgramRow?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var detail by remember { mutableStateOf<SessionSummary?>(null) }
+
+    LaunchedEffect(revision) {
+        routines = runCatching { store.routines(vm.deviceId) }.getOrDefault(emptyList())
+        val recent = runCatching { store.recentSessions(vm.deviceId, 40) }.getOrDefault(emptyList())
+        val withSets = recent.map { s -> s to runCatching { store.sets(s.id) }.getOrDefault(emptyList()) }
+        sessions = withSets.mapIndexed { i, (s, sets) ->
+            val vol = TargetLift.volumeKg(sets)
+            val older = withSets.drop(i + 1).filter { it.first.programName == s.programName }.map { TargetLift.volumeKg(it.second) }
+            SessionSummary(s, sets, vol, volumeVsRecent(vol, older))
+        }
+    }
+
+    FullScreen("Lift Log", onClose) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(Metrics.space16),
+            verticalArrangement = Arrangement.spacedBy(Metrics.gap),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Routines", style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { creating = true }) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(Metrics.space4)); Text("New routine")
+                    }
+                }
+            }
+            if (routines.isEmpty()) {
+                item { Text("No routines yet. Create one, for example \"Chest Day\".", style = NoopType.subhead, color = Palette.textSecondary) }
+            }
+            items(routines, key = { it.id }) { r ->
+                NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { editing = r }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(r.name, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit ${r.name}", tint = Palette.textSecondary)
+                    }
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Metrics.space8)) {
+                    Text("Weights in", style = NoopType.subhead, color = Palette.textSecondary, modifier = Modifier.weight(1f))
+                    listOf(true to "lb", false to "kg").forEach { (lb, label) ->
+                        val selected = pounds == lb
+                        TextButton(onClick = { pounds = lb; TargetLift.setUsesPounds(context, lb) }) {
+                            Text(label, color = if (selected) Palette.accent else Palette.textTertiary, style = NoopType.headline)
+                        }
+                    }
+                }
+            }
+            item { Text("Recent sessions", style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.padding(top = Metrics.space8)) }
+            if (sessions.isEmpty()) {
+                item { Text("Finished sessions appear here.", style = NoopType.subhead, color = Palette.textSecondary) }
+            }
+            items(sessions, key = { it.session.id }) { s ->
+                NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { detail = s }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                        Row {
+                            Text(s.session.programName ?: "Lifting", style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                            Text(dateLabel(s.session.startTs), style = NoopType.footnote, color = Palette.textSecondary)
+                        }
+                        Text(sessionLine(s, pounds), style = NoopType.footnote, color = Palette.textSecondary)
+                    }
+                }
+            }
+        }
+    }
+
+    if (creating || editing != null) {
+        TargetRoutineEditorDialog(vm.deviceId, editing, onClose = { creating = false; editing = null; revision++ })
+    }
+    detail?.let { s -> SessionDetailDialog(vm.deviceId, s, pounds, onClose = { detail = null; revision++ }) }
+}
+
+private fun sessionLine(s: SessionSummary, pounds: Boolean): String {
+    val unit = if (pounds) "lb" else "kg"
+    val n = s.sets.count { (it.reps ?: 0) > 0 }
+    val vol = s.volumeKg?.let { "${TargetLift.formatNumber(Math.round(TargetLift.toDisplay(it, pounds)).toDouble())} $unit" }
+    val vs = s.vsRecent?.let { d ->
+        val pct = Math.round(d * 100)
+        when {
+            pct > 0 -> ", $pct% above recent"
+            pct < 0 -> ", ${-pct}% below recent"
+            else -> ", same as recent"
+        }
+    } ?: ""
+    return listOfNotNull("$n sets", vol?.let { "volume $it$vs" }).joinToString(" · ")
+}
+
+private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
+private fun dateLabel(ts: Long): String = Instant.ofEpochSecond(ts).atZone(ZoneId.systemDefault()).format(dateFmt)
+
+@Composable
+private fun SessionDetailDialog(deviceId: String, s: SessionSummary, pounds: Boolean, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirmDelete by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf<String?>(null) }
+    val unit = if (pounds) "lb" else "kg"
+    val byExercise = s.sets.groupBy { it.exercise }
+    FullScreen("${s.session.programName ?: "Lifting"} · ${dateLabel(s.session.startTs)}", onClose, actions = {
+        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete session", tint = Palette.textSecondary) }
+    }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Metrics.space16), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            item { Text(sessionLine(s, pounds), style = NoopType.subhead, color = Palette.textSecondary) }
+            items(byExercise.entries.toList(), key = { it.key }) { (exercise, sets) ->
+                NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { history = exercise }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                        Text(exercise, style = NoopType.headline, color = Palette.textPrimary)
+                        sets.sortedBy { it.setIndex }.forEach { set ->
+                            Text("Set ${set.setIndex}: ${TargetLift.formatWeight(set.weightKg, pounds)} $unit × ${set.reps ?: "–"}",
+                                style = NoopType.bodyNumber, color = Palette.textPrimary)
+                        }
+                        TargetLift.bestSet(sets)?.let { b ->
+                            TargetLift.estimatedOneRepMaxKg(b.weightKg, b.reps)?.let { e ->
+                                Text("Estimated 1-rep max: ${TargetLift.formatWeight(e, pounds)} $unit", style = NoopType.footnote, color = Palette.textSecondary)
+                            }
+                        }
+                        Text("Tap for history", style = NoopType.caption, color = Palette.accent)
+                    }
+                }
+            }
+        }
+    }
+    history?.let { ExerciseHistoryDialog(deviceId, it, pounds, onClose = { history = null }) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this session's sets?") },
+            text = { Text("The logged sets are deleted. The workout itself (heart rate, strain) stays in Workouts.") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmDelete = false
+                    scope.launch { TargetLiftStore.from(context).deleteSession(s.session.id); onClose() }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Palette.statusCritical)) { Text("Delete") }
+            },
+            dismissButton = { OutlinedButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun ExerciseHistoryDialog(deviceId: String, exercise: String, pounds: Boolean, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val unit = if (pounds) "lb" else "kg"
+    var rows by remember { mutableStateOf<List<Pair<Long, List<LiftSetEntity>>>>(emptyList()) }
+    LaunchedEffect(exercise) {
+        val h = runCatching { TargetLiftStore.from(context).history(deviceId, exercise) }.getOrDefault(emptyList())
+        rows = h.groupBy { it.sessionStartTs }.map { (ts, list) -> ts to list.map { it.set } }.sortedByDescending { it.first }
+    }
+    val best = TargetLift.bestSet(rows.flatMap { it.second })
+    FullScreen(exercise, onClose) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Metrics.space16), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            best?.let { b ->
+                item {
+                    Text(
+                        "Best set: ${TargetLift.formatWeight(b.weightKg, pounds)} $unit × ${b.reps}" +
+                            (TargetLift.estimatedOneRepMaxKg(b.weightKg, b.reps)?.let { " (est. 1-rep max ${TargetLift.formatWeight(it, pounds)} $unit)" } ?: ""),
+                        style = NoopType.subhead, color = Palette.textPrimary,
+                    )
+                }
+            }
+            items(rows, key = { it.first }) { (ts, sets) ->
+                NoopCard(padding = Metrics.cardPadding) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                        Text(dateLabel(ts), style = NoopType.subhead, color = Palette.textSecondary)
+                        Text(TargetLift.summary(sets, pounds).ifEmpty { "–" }, style = NoopType.bodyNumber, color = Palette.textPrimary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Routine editor
+
+private class EditLine(exercise: String, sets: String, reps: String, weight: String) {
+    var exercise by mutableStateOf(exercise)
+    var sets by mutableStateOf(sets)
+    var reps by mutableStateOf(reps)
+    var weight by mutableStateOf(weight)
+}
+
+@Composable
+fun TargetRoutineEditorDialog(deviceId: String, routine: LiftProgramRow?, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val store = remember { TargetLiftStore.from(context) }
+    val pounds = remember { TargetLift.usesPounds(context) }
+    val unit = if (pounds) "lb" else "kg"
+    var name by remember { mutableStateOf(routine?.name ?: "") }
+    val lines = remember { mutableStateListOf<EditLine>() }
+    var loaded by remember { mutableStateOf(routine == null) }
+    var picking by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    LaunchedEffect(routine?.id) {
+        if (routine != null) {
+            val existing = runCatching { store.routineLines(routine.id) }.getOrDefault(emptyList())
+            lines.clear()
+            existing.forEach {
+                lines.add(EditLine(it.exercise, it.sets.toString(), it.reps?.toString() ?: "",
+                    it.weightKg?.let { kg -> TargetLift.formatWeight(kg, pounds) } ?: ""))
+            }
+            loaded = true
+        }
+    }
+
+    fun save() {
+        val clean = lines.filter { it.exercise.isNotBlank() }.map {
+            TargetRoutineLine(
+                exercise = it.exercise.trim(),
+                sets = TargetLift.parse(it.sets)?.toInt()?.coerceIn(1, 20) ?: 3,
+                reps = TargetLift.parse(it.reps)?.toInt(),
+                weightKg = TargetLift.parse(it.weight)?.let { w -> TargetLift.toKg(w, pounds) },
+            )
+        }
+        scope.launch { store.saveRoutine(deviceId, routine?.id, name, clean); onClose() }
+    }
+
+    FullScreen(if (routine == null) "New routine" else "Edit routine", onClose, actions = {
+        if (routine != null) {
+            IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete routine", tint = Palette.textSecondary) }
+        }
+        Button(onClick = { save() }, enabled = loaded && name.isNotBlank()) { Text("Save") }
+    }) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Metrics.space16), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            item {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it.take(60) }, singleLine = true,
+                    label = { Text("Routine name, e.g. Chest Day") }, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                Text("Targets are only suggestions: during a session each set is pre-filled with what you lifted last time.",
+                    style = NoopType.footnote, color = Palette.textSecondary)
+            }
+            itemsIndexed(lines, key = { i, l -> System.identityHashCode(l) }) { i, l ->
+                NoopCard(padding = Metrics.space12) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(l.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f),
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = { if (i > 0) { lines.removeAt(i); lines.add(i - 1, l) } }, enabled = i > 0) {
+                                Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up")
+                            }
+                            IconButton(onClick = { if (i < lines.size - 1) { lines.removeAt(i); lines.add(i + 1, l) } }, enabled = i < lines.size - 1) {
+                                Icon(Icons.Filled.ArrowDownward, contentDescription = "Move down")
+                            }
+                            IconButton(onClick = { lines.removeAt(i) }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Remove ${l.exercise}")
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                            LabeledNumber("Sets", l.sets, false, Modifier.weight(1f)) { l.sets = it }
+                            LabeledNumber("Reps", l.reps, false, Modifier.weight(1f)) { l.reps = it }
+                            LabeledNumber(unit, l.weight, true, Modifier.weight(1f)) { l.weight = it }
+                        }
+                    }
+                }
+            }
+            item {
+                OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.width(Metrics.space6)); Text("Add exercise")
+                }
+            }
+        }
+    }
+
+    if (picking) {
+        ExercisePickerDialog(deviceId, lines.map { it.exercise }, onDismiss = { picking = false }) { picked ->
+            picking = false
+            if (picked.isNotBlank()) lines.add(EditLine(picked, "3", "10", ""))
+        }
+    }
+    if (confirmDelete && routine != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete ${routine.name}?") },
+            text = { Text("The routine is removed. Sessions you already did keep their sets and name.") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmDelete = false
+                    scope.launch { store.deleteRoutine(routine.id); onClose() }
+                }, colors = ButtonDefaults.buttonColors(containerColor = Palette.statusCritical)) { Text("Delete") }
+            },
+            dismissButton = { OutlinedButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun LabeledNumber(label: String, value: String, decimal: Boolean, modifier: Modifier, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(6)) },
+        label = { Text(label) },
+        singleLine = true,
+        textStyle = NoopType.bodyNumber,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = if (decimal) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number,
+        ),
+        modifier = modifier,
+    )
+}
