@@ -192,6 +192,13 @@ Connect: Oura (`com.ouraring.oura`) plus any other app seen writing sleep in the
   the apps it finds, with night counts), and how Oura and WHOOP nights compare over a week or two before feeding
   Oura's sleep window into Recovery.
 
+## Lifting logger (planned 2026-12-06)
+
+Matt wants WHOOP-style strength tracking: saved routines ("Chest Day") with sets, reps and weight. Upstream already
+ships the database tables (`data/LiftEntities.kt`, no Android DAO or screens yet) and the full iPhone/Mac feature,
+so the plan is to port that design to Android. Plan, phases and open questions:
+[docs/fork/LIFTING_PLAN.md](docs/fork/LIFTING_PLAN.md).
+
 ## Every session (on any device)
 
 1. `git fetch origin` and `git pull --ff-only` (global rule), plus `git fetch upstream`. Report how many
