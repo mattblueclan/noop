@@ -125,6 +125,16 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
 
     companion object {
         fun from(context: Context) = TargetLiftStore(WhoopDatabase.get(context).targetLiftDao())
+
+        private const val STARTERS_DONE = "target.liftStarters.v1"
+
+        val STARTERS: List<Pair<String, List<Pair<String, Int>>>> = listOf(
+            "Chest Day" to listOf("Bench press" to 10, "Incline dumbbell press" to 10, "Chest fly" to 12, "Push-up" to 15),
+            "Back Day" to listOf("Pull-up" to 8, "Barbell row" to 10, "Lat pulldown" to 10, "Seated cable row" to 12),
+            "Leg Day" to listOf("Squat" to 8, "Romanian deadlift" to 10, "Leg press" to 12, "Calf raise" to 15),
+            "Shoulder Day" to listOf("Overhead press" to 8, "Lateral raise" to 12, "Rear delt fly" to 12, "Shrug" to 12),
+            "Arm Day" to listOf("Barbell curl" to 10, "Triceps pushdown" to 12, "Hammer curl" to 12, "Skull crusher" to 10),
+        )
     }
 
     private fun now() = System.currentTimeMillis() / 1000L
@@ -163,6 +173,31 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
         )
         lines.forEach { if (it.exercise.isNotBlank()) rememberExercise(deviceId, it.exercise.trim(), null) }
         return pid
+    }
+
+    /**
+     * Starter routines for an install with none yet (Chest / Back / Leg / Shoulder / Arm Day, four common
+     * exercises each, 3 sets, weights left blank for the first session to fill in). Runs once per install
+     * (pref `target.liftStarters.v1`), so deleting a starter never brings it back. Ordered so Chest, Back
+     * and Leg Day lead Today's Start Workout grid until real use reorders it.
+     */
+    suspend fun seedStarterRoutines(context: Context, deviceId: String) {
+        val prefs = NoopPrefs.of(context)
+        if (prefs.getBoolean(STARTERS_DONE, false)) return
+        prefs.edit().putBoolean(STARTERS_DONE, true).apply()
+        if (dao.programs(deviceId).isNotEmpty()) return
+        val ts = now()
+        STARTERS.forEachIndexed { i, (name, lines) ->
+            val pid = TargetLift.newId()
+            dao.upsertProgram(LiftProgramRow(id = pid, deviceId = deviceId, name = name, createdAt = ts - i, updatedAt = ts - i))
+            dao.upsertProgramItems(lines.mapIndexed { j, (exercise, reps) ->
+                LiftProgramItemRow(
+                    id = TargetLift.newId(), deviceId = deviceId, programId = pid, ord = j, exercise = exercise,
+                    targetSets = 3, targetRepsLow = reps, targetRepsHigh = reps, targetWeightKg = null,
+                )
+            })
+            lines.forEach { (exercise, _) -> rememberExercise(deviceId, exercise, null) }
+        }
     }
 
     /** Archive (not delete) so past sessions keep their routine name. */

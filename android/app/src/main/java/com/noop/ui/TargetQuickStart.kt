@@ -88,7 +88,7 @@ enum class QuickStartKind(val key: String, val title: String, val noun: String, 
 
 object QuickStartPrefs {
     /** Five picks per grid; the sixth slot is always the "Select…" tile for the full list. */
-    const val MAX = 4
+    const val MAX = 3
 
     /** The user's saved list for [kind], or null when they have never edited it. */
     fun saved(context: Context, kind: QuickStartKind): List<String>? =

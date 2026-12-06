@@ -116,7 +116,7 @@ Connect), WHOOP for activity.
   and Cleaning; `ExerciseTypes.EXTRA` appends it with one `// fork` line. The last two match WHOOP's own
   export names so imported history and new sessions group together.
 - **One-tap starts:** `android/.../ui/TargetQuickStart.kt`, shown at the top of Today's Workouts section (one
-  `// fork` line in `TodayScreen.kt`). Two grids of up to 4 picks each, plus "Select…": "Start Activity…" (sports, sauna, chores) and
+  `// fork` line in `TodayScreen.kt`). Two grids of up to 3 picks each, plus "Select…": "Start Activity…" (sports, sauna, chores) and
   "Start Workout…" (gym/cardio/fitness, `QuickStartKind.WORKOUT_NAMES`). A tap starts the session and opens the
   live screen. Each "Edit" saves its own list (prefs `target.quickStart` and `target.quickStartWorkouts`); before
   that a grid shows the most-logged sports of its kind from the last year, topped up from a starter set, so each
@@ -126,7 +126,7 @@ Connect), WHOOP for activity.
   "Arrange sections" now live in the header's sliders menu. `TARGET_HIDE_HERO_SOURCE` removes the clipped "WHOOP"
   badge on the hero card. Target's own sections keep a 24dp rhythm (`TARGET_SECTION_GAP`) with 8dp from header to
   content; the grids' Edit is a compact link, because a TextButton's 48dp height threw the headers off. Each Start grid
-  holds 4 picks (`QuickStartPrefs.MAX`, 5 until 2026-12-06) plus a fixed bottom-right "Select…" tile that opens the full list of its kind.
+  holds 3 picks (`QuickStartPrefs.MAX`; 5, then briefly 4, until 2026-12-06), so with "Select…" each grid is 2 × 2 plus a fixed bottom-right "Select…" tile that opens the full list of its kind.
 - **Pinned header, no footer (2026-12-05):** `TargetPinnedHeader.kt`. `TARGET_PIN_HEADER` makes Today's header row a sticky
   header (`targetHeaderItem` replaces its `item {`), wrapped in `TargetPinnedHeader`, which fades in a copy of the screen's
   sky behind it once the list scrolls so cards vanish underneath (placed one status bar down to line up with the real sky).
@@ -179,6 +179,9 @@ Connect), WHOOP for activity.
   the tile's "above N bpm" caption) in bouts of at least 2 minutes; dips of up to 2 minutes stay in a bout, a gap of over a
   minute with no readings ends it. Shown as decimal hours (1 h 30 min = 1.50). Max HR = Settings override, else Tanaka from
   age, else 220; resting HR = the day's, else 60. Today re-reads both every 5 minutes. Tests in `TargetForkTest`.
+  Body Fat, Burned and Activity carry no caption line (it made them taller than the other tiles, and Matt wants every tile
+  the same size); a tap opens a short explanation instead (`TargetTileInfo`, including Body Fat's "why no data" and
+  Activity's bpm line).
 - **Layout:** a one-time migration (`TargetKeyTiles`, pref `target.keyTiles.v1`, hooked into `KeyMetricPrefs.enabled`) puts
   Burned under Calories, Activity under Steps and Weight under Body Fat. `TARGET_KEY_METRICS_EXPANDED` opens the grid with
   every tile (upstream collapses past six behind "Show all metrics").
@@ -186,9 +189,11 @@ Connect), WHOOP for activity.
   whole-day total (resting + active) over an imported Health Connect figure, which is active energy only (Oura writes one).
   One `// fork` line each in `TodayScreen.kt` and `HealthScreen.kt`.
 - **Start Workout…:** `TargetWorkoutGrid` in `ui/TargetLiftLog.kt` replaced both the separate Routines row and the old
-  workout-type grid. It shows the 4 most-used lifting routines (sessions in the last year, then most recent;
-  `TargetLift.rankRoutines`), topped up with workout types until there are 4 routines, then a bottom-right "Select…" (all
-  routines, New routine, Empty lifting session, Other workout types…). "Manage" opens the Lift Log.
+  workout-type grid. It shows routines only: the 3 most-used (sessions in the last year, then most recent;
+  `TargetLift.rankRoutines`), a "New routine" tile while there are fewer than 3, and a bottom-right "Select…" (all
+  routines, New routine, Empty lifting session, Other workout types…). "Manage" opens the Lift Log. An install with no
+  routines gets five starters once (`TargetLiftStore.STARTERS`, pref `target.liftStarters.v1`): Chest, Back, Leg,
+  Shoulder and Arm Day, four common exercises each, 3 sets, weights blank; deleting one never brings it back.
 
 ## Oura for sleep (built 2026-12-06)
 

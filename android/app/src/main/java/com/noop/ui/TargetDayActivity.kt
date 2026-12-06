@@ -194,3 +194,40 @@ object TargetKeyTiles {
         return list
     }
 }
+
+/**
+ * Fork: the explanation a tap on the Body Fat, Burned or Activity tile shows. These tiles carry no
+ * second line under the value (it made them taller than their neighbours), so the "why" and "how"
+ * live here instead.
+ */
+class TargetTileInfo internal constructor(private val state: androidx.compose.runtime.MutableState<Pair<String, String>?>) {
+    fun tapFor(metric: KeyMetric, bodyFat: TargetBodyFatTile, day: TargetDayActivity.Figures?): (() -> Unit)? = when (metric) {
+        KeyMetric.BODY_FAT -> bodyFat.caption?.let { c -> { state.value = "Body Fat" to c } }
+            ?: { state.value = "Body Fat" to "The newest smart-scale reading shared to Health Connect, from today." }
+        KeyMetric.BURNED -> { {
+            state.value = "Burned" to ("Calories burned above resting today: the extra from activity, counted while your heart " +
+                "rate is at or above 50% of your heart-rate reserve. Calories minus Burned is your resting burn.")
+        } }
+        KeyMetric.ACTIVITY -> { {
+            val bpm = day?.thresholdBpm
+            state.value = "Activity" to ("Time today with your heart rate " + (bpm?.let { "at or above $it bpm " } ?: "") +
+                "(40% of your heart-rate reserve), in stretches of 2 minutes or more. Short dips, like rests between sets, " +
+                "still count. Shown in hours: 1.50 is 1 hour 30 minutes.")
+        } }
+        else -> null
+    }
+}
+
+@Composable
+fun rememberTargetTileInfo(): TargetTileInfo {
+    val state = remember { mutableStateOf<Pair<String, String>?>(null) }
+    state.value?.let { (title, text) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { state.value = null },
+            title = { androidx.compose.material3.Text(title) },
+            text = { androidx.compose.material3.Text(text) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { state.value = null }) { androidx.compose.material3.Text("OK") } },
+        )
+    }
+    return remember(state) { TargetTileInfo(state) }
+}

@@ -6006,6 +6006,7 @@ private fun MetricGrid(
     // old 2-column large sparkline cards. One descriptor per KeyMetric, carrying the SAME value/tint reads
     // the old builders used PLUS the tile's LiquidTube fraction (mirroring the iOS ktile frac). The #251
     // editor + enabled-order + collapse expander are all preserved; only the tile look changes.
+    val targetBodyFat = rememberTargetBodyFat(); val targetDay = rememberTargetDayActivity(targetDayKey, d?.restingHr ?: carriedDay?.restingHr, isToday, d); val targetInfo = rememberTargetTileInfo() // fork: Body Fat / Burned / Activity
     val descriptors: Map<KeyMetric, KeyTileData> = mapOf(
         KeyMetric.CHARGE to run {
             val v = d?.recovery ?: lastScoredCharge?.value
@@ -6173,10 +6174,10 @@ private fun MetricGrid(
                 spark = w.skinTemp,
             )
         },
-        KeyMetric.BODY_FAT to rememberTargetBodyFat().let { t -> KeyTileData(stringResource(R.string.target_metric_body_fat), t.percent?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: NO_DATA, if (t.percent != null) "%" else "", Palette.accent, null, caption = t.caption) }, // fork
-    ) + rememberTargetDayActivity(targetDayKey, d?.restingHr ?: carriedDay?.restingHr, isToday, d).let { f -> mapOf( // fork: Burned + Activity
+        KeyMetric.BODY_FAT to targetBodyFat.let { t -> KeyTileData(stringResource(R.string.target_metric_body_fat), t.percent?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: NO_DATA, if (t.percent != null) "%" else "", Palette.accent, null) }, // fork
+    ) + targetDay.let { f -> mapOf( // fork: Burned + Activity
         KeyMetric.BURNED to KeyTileData(stringResource(R.string.target_metric_burned), f?.burnedKcal?.let { intString(it) } ?: NO_DATA, if (f?.burnedKcal != null) "kcal" else "", Palette.metricAmber, null),
-        KeyMetric.ACTIVITY to KeyTileData(stringResource(R.string.target_metric_activity), f?.activeSeconds?.let { TargetDayActivity.formatHours(it) } ?: NO_DATA, if (f?.activeSeconds != null) "h" else "", Palette.accent, null, caption = f?.let { stringResource(R.string.target_activity_above, it.thresholdBpm) }),
+        KeyMetric.ACTIVITY to KeyTileData(stringResource(R.string.target_metric_activity), f?.activeSeconds?.let { TargetDayActivity.formatHours(it) } ?: NO_DATA, if (f?.activeSeconds != null) "h" else "", Palette.accent, null),
     ) }
 
     // Resolve the enabled tiles to their descriptors (keeping the metric for the tap mapping), dropping
@@ -6198,8 +6199,7 @@ private fun MetricGrid(
         KeyMetric.STEPS -> if (stepsOpenCalibration) onOpenStepsCalibration else ({ onOpenMetric("steps_est") })
         KeyMetric.CALORIES -> ({ onOpenMetric("active_kcal") })
         KeyMetric.WEIGHT -> null
-        KeyMetric.BODY_FAT -> null // fork
-        KeyMetric.BURNED, KeyMetric.ACTIVITY -> null // fork
+        KeyMetric.BODY_FAT, KeyMetric.BURNED, KeyMetric.ACTIVITY -> targetInfo.tapFor(metric, targetBodyFat, targetDay) // fork: tap explains the figure
         // Same "skin" vital_detail key `dashboardCardMetricKey(DashboardCard.SKIN_TEMP)` already routes
         // to — confirmed a working destination there, so this tile opens the SAME screen "Your Cards"
         // already does, not a new/unverified route.

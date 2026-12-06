@@ -100,7 +100,11 @@ fun TargetWorkoutGrid(
     var busyWorkout by remember { mutableStateOf(false) }
 
     LaunchedEffect(revision, vm.deviceId, live == null) {
-        routines = runCatching { TargetLiftStore.from(context).rankedRoutines(vm.deviceId) }.getOrDefault(emptyList())
+        routines = runCatching {
+            val store = TargetLiftStore.from(context)
+            store.seedStarterRoutines(context, vm.deviceId)
+            store.rankedRoutines(vm.deviceId)
+        }.getOrDefault(emptyList())
     }
     // Rebuild a session after a relaunch, and close it if its workout is ended from elsewhere.
     LaunchedEffect(active == null) {
@@ -116,10 +120,9 @@ fun TargetWorkoutGrid(
         }
     }
 
+    // Routines only (most-used first); with fewer than three, a "New routine" tile fills in once.
     val topRoutines = routines.take(QuickStartPrefs.MAX)
-    val types = remember(workouts, topRoutines.size) {
-        QuickStartPrefs.resolve(context, workouts, QuickStartKind.WORKOUT).take(QuickStartPrefs.MAX - topRoutines.size)
-    }
+    val showNew = topRoutines.size < QuickStartPrefs.MAX
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(QuickStartKind.WORKOUT.title, style = NoopType.headline, color = Palette.textPrimary)
@@ -147,13 +150,13 @@ fun TargetWorkoutGrid(
                 startRoutine(r.id)
             }
         }
-        types.forEach { sport ->
-            QuickStartTile(quickStartLabel(sport.name), quickStartIcon(sport.name), activeSport == sport.name && live == null, Modifier.weight(1f)) {
-                startSport(sport)
+        if (showNew) {
+            QuickStartTile(if (routines.isEmpty()) "Create a routine" else "New routine", Icons.Filled.Add, false, Modifier.weight(1f)) {
+                creating = true
             }
         }
         // "Select…" is always the bottom-right tile: with an even number of picks, a gap fills the left.
-        if ((topRoutines.size + types.size) % 2 == 0) Spacer(Modifier.weight(1f))
+        if ((topRoutines.size + if (showNew) 1 else 0) % 2 == 0) Spacer(Modifier.weight(1f))
         QuickStartTile("Select…", Icons.Filled.Search, false, Modifier.weight(1f)) { selecting = true }
     }
 
