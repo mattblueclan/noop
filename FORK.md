@@ -148,6 +148,9 @@ Connect), WHOOP for activity.
   so a sync that brings a new weigh-in updates the tile at once (it used to be read once per screen). The tile's caption says
   "as of <date>" for an older reading, and when there is none, why: Health Connect's **Body composition** category is not
   ticked (new installs tick only Recovery, and body fat is never read without it), or no scale has shared a reading yet.
+  With no reading, a tap on the tile runs an on-phone check (`ui/TargetBodyFatCheck.kt`): it asks Health Connect whether
+  Target may read body fat, how many body-fat records exist (last 2 years, which app wrote them, the newest), and saves any
+  it finds as the same `body_fat` rows the import writes, so the tile fills even if the import missed them.
   The Calories tile is the on-device active + resting estimate, which only counts while the MG strap is connected.
 - **Matt's history labels:** WHOOP's "Squash" (529) was really racquetball, logged before WHOOP added
   Racquetball. His "Warm Bath" sessions (hot tub) don't appear by that name in WHOOP's export; they are

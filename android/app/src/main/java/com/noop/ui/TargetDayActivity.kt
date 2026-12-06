@@ -195,6 +195,9 @@ object TargetKeyTiles {
     }
 }
 
+/** Marks the Body Fat check in [TargetTileInfo]'s dialog state (not a title anyone sees). */
+private const val CHECK_BODY_FAT = "\u0000bodyFatCheck"
+
 /**
  * Fork: the explanation a tap on the Body Fat, Burned or Activity tile shows. These tiles carry no
  * second line under the value (it made them taller than their neighbours), so the "why" and "how"
@@ -202,8 +205,10 @@ object TargetKeyTiles {
  */
 class TargetTileInfo internal constructor(private val state: androidx.compose.runtime.MutableState<Pair<String, String>?>) {
     fun tapFor(metric: KeyMetric, bodyFat: TargetBodyFatTile, day: TargetDayActivity.Figures?): (() -> Unit)? = when (metric) {
-        KeyMetric.BODY_FAT -> bodyFat.caption?.let { c -> { state.value = "Body Fat" to c } }
-            ?: { state.value = "Body Fat" to "The newest smart-scale reading shared to Health Connect, from today." }
+        // No reading: run the on-phone check (TargetBodyFatCheck.kt), which also saves any readings it finds.
+        KeyMetric.BODY_FAT -> if (bodyFat.percent == null) ({ state.value = CHECK_BODY_FAT to "" })
+            else bodyFat.caption?.let { c -> { state.value = "Body Fat" to c } }
+                ?: { state.value = "Body Fat" to "The newest smart-scale reading shared to Health Connect, from today." }
         KeyMetric.BURNED -> { {
             state.value = "Burned" to ("Calories burned above resting today: the extra from activity, counted while your heart " +
                 "rate is at or above 50% of your heart-rate reserve. Calories minus Burned is your resting burn.")
@@ -221,7 +226,9 @@ class TargetTileInfo internal constructor(private val state: androidx.compose.ru
 @Composable
 fun rememberTargetTileInfo(): TargetTileInfo {
     val state = remember { mutableStateOf<Pair<String, String>?>(null) }
-    state.value?.let { (title, text) ->
+    if (state.value?.first == CHECK_BODY_FAT) {
+        TargetBodyFatCheckDialog(onDismiss = { state.value = null })
+    } else state.value?.let { (title, text) ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { state.value = null },
             title = { androidx.compose.material3.Text(title) },
