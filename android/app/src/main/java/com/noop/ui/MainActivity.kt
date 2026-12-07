@@ -264,9 +264,9 @@ object NoopPrefs {
     const val KEY_DAY_CYCLE_MODE = "noop.dayCycleMode"
 
     fun dayCycleMode(context: Context): com.noop.analytics.DayCycleMode =
-        com.noop.analytics.DayCycleMode.fromPersisted(
+        TargetSources.dayCycleMode(context, com.noop.analytics.DayCycleMode.fromPersisted( // fork: midnight days with an app sleep source
             of(context).getString(KEY_DAY_CYCLE_MODE, null),
-        )
+        ))
 
     fun setDayCycleMode(context: Context, mode: com.noop.analytics.DayCycleMode) {
         of(context).edit().putString(KEY_DAY_CYCLE_MODE, mode.persistedValue).apply()

@@ -1,6 +1,6 @@
 # Plan: a lifting logger in Target (Android)
 
-Status: **planned, nothing built yet** (written 2026-12-06). Matt asked for WHOOP-style strength tracking: saved
+Status: **first cut built 2026-12-06** (commit eb128f42; see FORK.md "Lifting logger"). Written 2026-12-06. Matt asked for WHOOP-style strength tracking: saved
 routines such as "Chest Day", "Back Day" and "Leg Day", with sets, reps and weight logged during the workout.
 
 ## What already exists (the big shortcut)

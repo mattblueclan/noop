@@ -230,7 +230,35 @@ Connect: Oura (`com.ouraring.oura`) plus any other app seen writing sleep in the
   the apps it finds, with night counts), and how Oura and WHOOP nights compare over a week or two before feeding
   Oura's sleep window into Recovery.
 
-## Lifting logger (planned 2026-12-06)
+## Where Today's numbers come from (2026-12-07)
+
+Matt saw Recovery 56 and Sleep 92 on a morning after a night with only the Oura ring on. Both were Sunday's scores:
+Today carried the last scored day forward when today had none, and Steps/Strain covered a "day" that started at the
+WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `ui/TargetSources.kt` changes that:
+
+- **No carry-over** (`TARGET_NO_CARRY`): Recovery and Sleep read No data until today's own score exists (two
+  `// fork` lines in `TodayScreen.kt`: `lastScoredRecoveryDay` and `freshRestScore`). Recovery still needs the WHOOP
+  overnight; an Oura night alone gives a Sleep score but no Recovery.
+- **Midnight days with an app sleep source:** `TargetSources.dayCycleMode`, wired into `NoopPrefs.dayCycleMode` in
+  `MainActivity.kt` (one `// fork` line), forces midnight-to-midnight days while an app such as Oura is the sleep
+  source, because the WHOOP may be off overnight.
+- **Source labels** (`TARGET_SOURCE_LABELS`): a caption under each hero ring (WHOOP, Oura, Health Connect, or "No
+  WHOOP night" / "No night yet") and a small line on each Key Metrics tile that has a value. `TodayScreen.kt` edits:
+  `targetHeroSources` / `targetEnergy` state, the `targetCaptions` parameter on `ScoreHeroRow`, `targetDescriptors`
+  and `KeyTileData.source` (all `// fork`).
+- **Steps, Calories and Burned** each take the HIGHER of the strap and Health Connect per day, never the sum
+  (`TargetSources.pick`); Health Connect itself is already max-per-app (#589). Calories = strap total vs Health
+  Connect active + resting; Burned = strap "above resting" vs Health Connect active.
+- **Matt's phone, 2026-12-07:** Calories and Burned need Data Sources → Health Connect → **Activity** ticked and
+  its permissions granted; body fat needs Fitbit allowed to write Body fat in Health Connect (Target already reads it).
+- Tests: `android/app/src/test/java/com/noop/ui/TargetSourcesTest.kt`.
+
+## Lifting logger (built 2026-12-06)
+
+Built in commit eb128f42 (first cut): routines with sets x reps x weight, a live session pre-filled from last time,
+and a Lift Log with session and per-exercise history, stored in upstream's Lift Log tables through a fork DAO
+(`data/TargetLift.kt`, `data/TargetLiftDao.kt`, `ui/TargetLiftLog.kt`, `ui/TargetLiftSession.kt`). Sessions pair
+with the normal Weightlifting workout, so Strain is unchanged. The original plan:
 
 Matt wants WHOOP-style strength tracking: saved routines ("Chest Day") with sets, reps and weight. Upstream already
 ships the database tables (`data/LiftEntities.kt`, no Android DAO or screens yet) and the full iPhone/Mac feature,
@@ -253,7 +281,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetSleepSourceCard.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`

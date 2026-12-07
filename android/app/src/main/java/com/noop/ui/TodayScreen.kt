@@ -687,7 +687,9 @@ fun TodayScreen(
     // Keyed by day; `caloriesByDay` feeds the SELECTED-day value the dashboard card + Key-Metrics tile both
     // read — day-scoped like every other card, and like steps.
     var caloriesByDay by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var targetEnergy by remember { mutableStateOf<TargetSources.Energy?>(null) } // fork
     LaunchedEffect(days) {
+        if (TARGET_SOURCE_LABELS) { targetEnergy = runCatching { TargetSources.energy(viewModel.repo, viewModel.activeStrapId) }.getOrNull(); caloriesByDay = targetEnergy?.total?.mapValues { it.value.value }.orEmpty(); return@LaunchedEffect } // fork: higher of strap and Health Connect (TargetSources.kt)
         caloriesByDay = runCatching {
             val onDevice = viewModel.repo.resolvedSeries("active_kcal", "my-whoop", "0000-00-00", "9999-99-99",
                 strapDeviceId = viewModel.activeStrapId).points.associate { it.day to it.value }
@@ -964,7 +966,7 @@ fun TodayScreen(
         val latest = byDay.entries.maxByOrNull { it.key }
         restScoreForDay = freshRestScore(
             todayValue = byDay[selectedDayKey], lastDay = latest?.key, lastValue = latest?.value,
-            isTodaySelected = selectedDayOffset == 0, today = selectedDayKey)
+            isTodaySelected = selectedDayOffset == 0 && !TARGET_NO_CARRY, today = selectedDayKey) // fork: no carry-over
     }
 
     // The Rest tile's SPARKLINE series (#614 follow-up). The Rest tile's NUMBER is the Rest composite
@@ -995,8 +997,10 @@ fun TodayScreen(
     // (WhoopRepository.mergeDaily), then computed rows resolve through durable input provenance so the
     // card-level badge names the sensor/import providers rather than where NOOP ran the math.
     var providerByMetric by remember { mutableStateOf<Map<String, ScoreInputProvider>>(emptyMap()) }
+    var targetHeroSources by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // fork: source id per hero score
     LaunchedEffect(days, selectedDayKey, viewModel.activeStrapId) {
         val resolved = mutableMapOf<String, ScoreInputProvider>()
+        targetHeroSources = emptyMap() // fork
         for (key in listOf("recovery", "strain", "sleep_performance")) {
             val win = runCatching {
                 viewModel.repo.resolvedSeries(key, "my-whoop", selectedDayKey, selectedDayKey,
@@ -1004,6 +1008,7 @@ fun TodayScreen(
                     .points.lastOrNull { it.day == selectedDayKey }
             }.getOrNull()
             if (win != null) {
+                targetHeroSources = targetHeroSources + (key to win.source) // fork
                 viewModel.scoreInputProvider(win.source, win.day, key)?.let {
                     resolved[key] = it
                 }
@@ -1097,7 +1102,7 @@ fun TodayScreen(
         maxOf(todayDate.toString(), java.time.LocalDate.now().toString())
     }
     val lastScoredRecoveryDay: DailyMetric? = remember(days, selectedDayKey, recoveryCalibration, selectedDayOffset, displayMetric, carryOverTodayKey) {
-        lastScoredRecoveryDay(
+        if (TARGET_NO_CARRY) null else lastScoredRecoveryDay( // fork: no carry-over (TargetSources.kt)
             days = days,
             selectedDayKey = selectedDayKey,
             isToday = selectedDayOffset == 0,
@@ -1716,6 +1721,7 @@ fun TodayScreen(
                                     effortScale = effortScale,
                                     liveTodayStrain = if (selectedDayOffset == 0) liveTodayStrain else null,
                                     heroSourceLabel = if (TARGET_HIDE_HERO_SOURCE) null else heroSourceLabel, // fork
+                                    targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSources, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay) else emptyMap(), // fork
                                     onScoreInfo = openGuide,
                                     onChargeTap = { showChargeBreakdown = true },
                                     // #1164: today's Rest is provisional while the strap has banked records
@@ -1827,6 +1833,7 @@ fun TodayScreen(
                                     estimatedStepsForDay = stepsEstForDay,
                                     caloriesForDay = caloriesByDay[selectedDayKey],
                                     targetDayKey = selectedDayKey, // fork: Burned/Activity tiles
+                                    targetEnergy = targetEnergy, targetHeroSources = targetHeroSources, // fork: tile sources (TargetSources.kt)
                                     caloriesSpark = caloriesSpark,                    // #616: imported-first trend
                                     stepActivityClassForDay = stepActivityClassForDay,
                                     stepsEstimateCaption = stepsEstimateCaption(profileStore),
@@ -3009,6 +3016,7 @@ private fun ScoreHeroRow(
     liveTodayStrain: Double? = null,
     // One card-level provenance label derived from the three REAL per-metric merge winners upstream.
     heroSourceLabel: String? = null,
+    targetCaptions: Map<String, String> = emptyMap(), // fork: source under each ring (TargetSources.kt)
     onScoreInfo: (ScoreSection) -> Unit,
     // A1 (#514/#706): tapping the Charge ring opens the breakdown sheet. A small chevron cue overlays the
     // ring's bottom edge INSIDE the ring frame, so it adds no stacked height (the #762 self-sizing parity).
@@ -3082,6 +3090,7 @@ private fun ScoreHeroRow(
                 HeroRingColumn(
                     modifier = Modifier.width(col),
                     domain = DomainTheme.Charge,
+                    caption = targetCaptions["recovery"], // fork
                     onInfo = { onScoreInfo(ScoreSection.CHARGE) },
                     onRingTap = onChargeTap,
                 ) {
@@ -3124,6 +3133,7 @@ private fun ScoreHeroRow(
                 HeroRingColumn(
                     modifier = Modifier.width(col),
                     domain = DomainTheme.Effort,
+                    caption = targetCaptions["strain"], // fork
                     onInfo = { onScoreInfo(ScoreSection.EFFORT) },
                     onRingTap = effortRingTap,
                     ringTapLabel = uiString(
@@ -3167,7 +3177,7 @@ private fun ScoreHeroRow(
                         caption = if (restPendingSync) {
                             uiString(R.string.l10n_today_screen_pending_sync_cbe01f9e)
                         } else {
-                            null
+                            targetCaptions["sleep_performance"] // fork
                         },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -5953,6 +5963,7 @@ private fun MetricGrid(
     // reading the on-device estimate alone (which left it NO_DATA / inconsistent). Mirrors the steps params.
     caloriesForDay: Double? = null,
     targetDayKey: String? = null, // fork: Burned/Activity tiles (TargetDayActivity.kt)
+    targetEnergy: TargetSources.Energy? = null, targetHeroSources: Map<String, String> = emptyMap(), // fork: tile sources (TargetSources.kt)
     // #616: the Calories tile's imported-first 14-day trend (see caloriesSpark above) — threaded like
     // restSpark because it isn't a plain DailyMetric column (it unions the imported + on-device series).
     caloriesSpark: List<Double> = emptyList(),
@@ -5994,7 +6005,8 @@ private fun MetricGrid(
     // Exception for the actionable blank WHOOP 4.0 state: it opens the canonical calibration screen.
     onOpenStepsCalibration: () -> Unit = {},
 ) {
-    val realStepsForDay = d?.steps ?: importedStepsForDay
+    val targetSteps = TargetSources.pick(d?.steps?.toDouble(), importedStepsForDay?.toDouble()) // fork: higher of strap and Health Connect
+    val realStepsForDay = if (TARGET_SOURCE_LABELS) targetSteps?.value?.roundToInt() else d?.steps ?: importedStepsForDay // fork
     val stepsOpenCalibration = stepsTileShouldOpenCalibration(
         realSteps = realStepsForDay,
         estimatedSteps = estimatedStepsForDay,
@@ -6176,13 +6188,14 @@ private fun MetricGrid(
         },
         KeyMetric.BODY_FAT to targetBodyFat.let { t -> KeyTileData(stringResource(R.string.target_metric_body_fat), t.percent?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: NO_DATA, if (t.percent != null) "%" else "", Palette.accent, null) }, // fork
     ) + targetDay.let { f -> mapOf( // fork: Burned + Activity
-        KeyMetric.BURNED to KeyTileData(stringResource(R.string.target_metric_burned), f?.burnedKcal?.let { intString(it) } ?: NO_DATA, if (f?.burnedKcal != null) "kcal" else "", Palette.metricAmber, null),
-        KeyMetric.ACTIVITY to KeyTileData(stringResource(R.string.target_metric_activity), f?.activeSeconds?.let { TargetDayActivity.formatHours(it) } ?: NO_DATA, if (f?.activeSeconds != null) "h" else "", Palette.accent, null),
+        KeyMetric.BURNED to TargetSources.pick(f?.burnedKcal, targetEnergy?.active?.get(targetDayKey)?.value).let { b -> KeyTileData(stringResource(R.string.target_metric_burned), b?.value?.let { intString(it) } ?: NO_DATA, if (b != null) "kcal" else "", Palette.metricAmber, null, source = b?.source) },
+        KeyMetric.ACTIVITY to KeyTileData(stringResource(R.string.target_metric_activity), f?.activeSeconds?.let { TargetDayActivity.formatHours(it) } ?: NO_DATA, if (f?.activeSeconds != null) "h" else "", Palette.accent, null, source = if (f?.activeSeconds != null) TargetSources.WHOOP else null),
     ) }
 
     // Resolve the enabled tiles to their descriptors (keeping the metric for the tap mapping), dropping
     // any unknown key defensively.
-    val allTiles = enabledMetrics.mapNotNull { m -> descriptors[m]?.let { m to it } }
+    val targetDescriptors = if (!TARGET_SOURCE_LABELS) descriptors else descriptors.mapValues { (k, v) -> if (v.source != null || v.value == NO_DATA) v else v.copy(source = when (k) { KeyMetric.CHARGE -> TargetSources.label(targetHeroSources["recovery"]); KeyMetric.EFFORT -> TargetSources.label(targetHeroSources["strain"]) ?: TargetSources.WHOOP; KeyMetric.REST -> TargetSources.label(targetHeroSources["sleep_performance"], LocalContext.current); KeyMetric.STEPS -> targetSteps?.source; KeyMetric.CALORIES -> targetEnergy?.total?.get(targetDayKey)?.source; KeyMetric.BODY_FAT -> TargetSources.HEALTH_CONNECT; KeyMetric.WEIGHT -> if (latestWeightKg != null) TargetSources.HEALTH_CONNECT else "Profile"; else -> TargetSources.WHOOP }) } // fork: tile sources
+    val allTiles = enabledMetrics.mapNotNull { m -> targetDescriptors[m]?.let { m to it } } // fork: targetDescriptors
     // Tile tap -> its focused trend TIMELINE (the Sleep night-detail pattern), uniformly for every tile
     // with a windowed series: Recovery/Effort/Rest open their new trend details; the vitals +
     // Steps/Calories open the same vital_detail trends the Health cards use. Today's Charge DRIVERS stay
@@ -6282,6 +6295,7 @@ private data class KeyTileData(
      *  estimate's calibration status, or why a blank tile is blank. Null leaves the tile exactly as it was. */
     val caption: String? = null,
     val spark: List<Double> = emptyList(),
+    val source: String? = null, // fork: where the figure came from (TargetSources.kt)
 )
 
 /** The per-metric glyph shown beside a Key-Metric tile's label — the Android twin of iOS
@@ -6385,6 +6399,7 @@ private fun LiquidKeyTile(
                 )
             }
         }
+        if (TARGET_SOURCE_LABELS) Text(data.source ?: " ", style = NoopType.overline.copy(fontSize = 9.sp, letterSpacing = 0.4.sp), color = Palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis) // fork: tile source
         // #1491: the Steps subtitle — the calibration status behind an estimate (#760/#792, computed and
         // then dropped on the floor until now: `stepsEstimateCaption` was passed into this grid and never
         // read), or, on a blank tile, what actually unblocks it. One line, ellipsised, and only rendered
