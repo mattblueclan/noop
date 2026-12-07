@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,13 +38,21 @@ fun TargetLiftStrainCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Count lifting in Strain", style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(Metrics.space8))
-                Switch(checked = on, onCheckedChange = { on = it; TargetLiftLoad.setCountsInStrain(context, it) })
+                Switch(
+                    checked = on,
+                    onCheckedChange = { on = it; TargetLiftLoad.setCountsInStrain(context, it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Palette.surfaceBase,
+                        checkedTrackColor = Palette.accent,
+                        uncheckedThumbColor = Palette.textSecondary,
+                        uncheckedTrackColor = Palette.surfaceInset,
+                        uncheckedBorderColor = Palette.textTertiary,
+                    ),
+                )
             }
             Text(
-                "Heart rate under-counts lifting. When this is on, a session you rate (How hard was it?) is counted " +
-                    "as minutes × RPE ÷ 2 of heart-rate load, and Today's Strain adds whatever the strap didn't " +
-                    "already count. Today shows the lifting share separately. An estimate, so it's off by default; " +
-                    "stored scores and exports stay heart-rate only.",
+                "Heart rate under-counts lifting. When on, rated sessions add to Today's Strain whatever the strap " +
+                    "missed (minutes × RPE ÷ 2). An estimate: saved scores stay heart-rate only.",
                 style = NoopType.footnote, color = Palette.textSecondary,
             )
         }

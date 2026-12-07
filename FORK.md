@@ -317,6 +317,8 @@ with the normal Weightlifting workout, so Strain is unchanged.
   Stored day rows, workout strain, Trends, the Health Connect write-back and exports stay heart-rate only. Upstream
   deliberately keeps Strain heart-only (`LiftMetrics.kt`); this is a labelled estimate Matt opted into.
 - Today edits: three `// fork` lines in `TodayScreen.kt`.
+- Checked on the phone 2026-12-07: the switch card (placed under Weights in) and the rating grid (nothing saved). The
+  finish screen and the Today caption wait for a real rated session with the switch on.
 
 The original plan:
 

@@ -1162,7 +1162,8 @@ internal fun TargetSessionRpePicker(rpe: Double?, onRate: (Double?) -> Unit) {
                     val on = rpe?.toInt() == n
                     Box(
                         Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(Metrics.cornerSm))
-                            .background(if (on) Palette.accent else Palette.surfaceRaised)
+                            .background(if (on) Palette.accent else Palette.surfaceInset)
+                            .border(1.dp, if (on) Palette.accent else Palette.hairlineStrong, RoundedCornerShape(Metrics.cornerSm))
                             .clickable { onRate(if (on) null else n.toDouble()) },
                         contentAlignment = Alignment.Center,
                     ) { Text("$n", style = NoopType.bodyNumber, color = if (on) Palette.surfaceBase else Palette.textPrimary) }

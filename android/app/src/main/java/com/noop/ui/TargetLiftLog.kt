@@ -327,8 +327,8 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
                     }
                 }
             }
-            item { TargetLiftWeekCard(vm.deviceId, revision, pounds) }
             item { TargetLiftStrainCard() }
+            item { TargetLiftWeekCard(vm.deviceId, revision, pounds) }
             item {
                 TargetLiftCalendar(vm.deviceId, revision) { row ->
                     detail = sessions.firstOrNull { it.session.id == row.id }
