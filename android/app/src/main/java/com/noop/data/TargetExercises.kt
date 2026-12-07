@@ -234,11 +234,12 @@ object TargetExercises {
     }
 
     /**
-     * The list for a search and filters: name matches anywhere (every word of the query must appear),
+     * The list for a search and filters: name matches anywhere (every word of the query must appear;
+     * punctuation such as the "-" in "Bench Press - Incline" is ignored),
      * then most recently used first, then A–Z.
      */
     fun filter(items: List<Item>, query: String, group: Group?, equipment: Equipment?): List<Item> {
-        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val words = query.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
         return items.filter { item ->
             val n = item.name.lowercase()
             words.all { it in n } && (group == null || item.group == group) && (equipment == null || item.equipment == equipment)

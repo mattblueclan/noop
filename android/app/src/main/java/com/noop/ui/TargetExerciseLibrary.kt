@@ -64,11 +64,11 @@ import kotlinx.coroutines.launch
 
 /** A pill-shaped filter / choice chip in design tokens. */
 @Composable
-internal fun TargetChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun TargetChip(label: String, selected: Boolean, small: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Text(
         label,
-        style = NoopType.subhead,
+        style = if (small) NoopType.footnote else NoopType.subhead,
         color = if (selected) Palette.surfaceBase else Palette.textPrimary,
         maxLines = 1,
         modifier = Modifier
@@ -76,7 +76,7 @@ internal fun TargetChip(label: String, selected: Boolean, onClick: () -> Unit) {
             .background(if (selected) Palette.accent else Palette.surfaceRaised)
             .border(1.dp, if (selected) Palette.accent else Palette.hairlineStrong, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = Metrics.space12, vertical = Metrics.space6),
+            .padding(horizontal = if (small) Metrics.space10 else Metrics.space12, vertical = if (small) Metrics.space4 else Metrics.space6),
     )
 }
 
@@ -339,7 +339,7 @@ fun TargetExerciseEditor(
             item { Text("Equipment", style = NoopType.headline, color = Palette.textPrimary) }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space6), verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
-                    TargetExercises.Equipment.entries.forEach { e -> TargetChip(e.label, equipment == e) { equipment = if (equipment == e) null else e } }
+                    TargetExercises.Equipment.entries.forEach { e -> TargetChip(e.label, equipment == e, small = true) { equipment = if (equipment == e) null else e } }
                 }
             }
         }
@@ -370,13 +370,16 @@ fun TargetExerciseEditor(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MuscleChips(selected: List<LiftMuscle>, hide: LiftMuscle? = null, onToggle: (LiftMuscle) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
         TargetExercises.Group.entries.forEach { g ->
             val muscles = LiftMuscle.entries.filter { TargetExercises.groupOf(it) == g && it != hide }
             if (muscles.isNotEmpty()) {
-                Text(g.label, style = NoopType.caption, color = Palette.textTertiary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space6), verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
-                    muscles.forEach { m -> TargetChip(TargetExercises.muscleLabel(m), m in selected) { onToggle(m) } }
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(g.label, style = NoopType.caption, color = Palette.textTertiary,
+                        maxLines = 1, softWrap = false, modifier = Modifier.width(100.dp).padding(top = Metrics.space6))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space6), verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                        muscles.forEach { m -> TargetChip(TargetExercises.muscleLabel(m), m in selected, small = true) { onToggle(m) } }
+                    }
                 }
             }
         }

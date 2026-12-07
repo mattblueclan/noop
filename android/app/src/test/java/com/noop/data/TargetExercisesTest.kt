@@ -44,6 +44,7 @@ class TargetExercisesTest {
             item("3", "Dumbbell row", LiftMuscle.lats, TargetExercises.Equipment.dumbbell),
         )
         assertEquals(listOf("2"), TargetExercises.filter(items, "press dumb", null, null).map { it.id })
+        assertEquals(listOf("2"), TargetExercises.filter(items, "Dumbbell Press - Incline", null, null).map { it.id })
         assertEquals(listOf("3", "2"), TargetExercises.filter(items, "", null, TargetExercises.Equipment.dumbbell).map { it.id })
         assertEquals(listOf("1", "2"), TargetExercises.filter(items, "", TargetExercises.Group.chest, null).map { it.id })
     }
