@@ -406,8 +406,11 @@ so the plan is to port that design to Android. Plan, phases and open questions:
       `mattblueclan/noop/releases/latest` (one `// fork` line). GitHub's "latest" skips prereleases, so the rolling
       `testing-latest` snapshot is never offered; only a release from the **Release build (fork)** workflow
       (`fork-release.yml`: bumps versionName/versionCode, tags `v<version>`) counts. Until the first one exists the
-      check reads "couldn't check". Caveats: that workflow's APK is `com.mattblueclan.target.staging`, a separate app
-      from the `.debug` build on Matt's phone (both signed with the committed `android/fork-debug.keystore`), and a
+      check reads "couldn't check". Since 2026-12-07 each release also carries `Target-android-v<version>.apk`: the
+      fullDebug build (`com.mattblueclan.target.debug`, signed with the committed `android/fork-debug.keystore`, the same
+      key as every local build), so it installs OVER the app on the phone and keeps its data (a `// Fork (Target)` step
+      in `fork-release.yml`; the workflow's `NOOP-android-*.apk` is the separate `.staging` app). Running the workflow
+      pushes a version-bump commit to main, so pull afterwards. A
       fork patch bump (12.1.1) can collide with upstream's next version, so after an upstream merge keep the higher
       versionName. The Swift `UpdateChecker.swift` and the About screen's "Project home" link still point at ryanbr.
 - [x] Renamed to "Target" with app ID `com.mattblueclan.target` (2026-12-05). It's a separate app from the old

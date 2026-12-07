@@ -152,6 +152,8 @@ jobs:
               # data. Android (.staging via -PstagingRelease) and macOS (.noop.staging, kept per #39) do
               # install beside. Saying "separate data" for all three told iOS users the opposite.
               printf '\n---\n\n**Downloads:**\n'
+              # Fork (Target): the build that installs OVER the app already on the phone (same app id, same key).
+              printf -- '- **Android (Target, update this one)** — `Target-android-v%s.apk` (`com.mattblueclan.target.debug`) — installs **over** the Target app already on your phone and keeps its data.\n' "$NEW"
               printf -- '- **Android** — `NOOP-android-v%s.apk` (`com.noop.whoop.staging`) — installs **beside** the official app, with its own data.\n' "$NEW"
               printf -- '- **macOS** — `NOOP-macos-v%s.zip` (unzip, then right-click → Open) — installs **beside** the official app; on first launch it copies any data the official app already has, leaving the original untouched.\n' "$NEW"
               printf -- '- **iOS** — `NOOP-ios-unsigned-v%s.ipa` (AltStore / Sideloadly) — carries the **production** bundle id, so it **replaces** an installed official app and uses its data. Not a beside-install.\n' "$NEW"
@@ -191,6 +193,19 @@ jobs:
         run: |
           cp app/build/outputs/apk/full/release/*.apk "NOOP-android-v${VER}.apk"
           gh release upload "${{ needs.bump.outputs.tag }}" "NOOP-android-v${VER}.apk" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+      # Fork (Target): the fullDebug build, `com.mattblueclan.target.debug`, signed with the committed
+      # fork-debug.keystore like every local build. That is the app id and key already on the phones, so this
+      # APK installs OVER an existing Target install and keeps its data (the staging APK above is a separate app).
+      - name: Build Target APK (installs over the existing app)
+        run: ./gradlew assembleFullDebug
+      - name: Attach Target APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ needs.bump.outputs.ver }}
+        run: |
+          cp app/build/outputs/apk/full/debug/*.apk "Target-android-v${VER}.apk"
+          gh release upload "${{ needs.bump.outputs.tag }}" "Target-android-v${VER}.apk" \
             --repo "$GITHUB_REPOSITORY" --clobber
 
   macos:
