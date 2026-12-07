@@ -402,9 +402,14 @@ so the plan is to port that design to Android. Plan, phases and open questions:
       connect port changes whenever Wireless debugging restarts. If the cable is also plugged in, adb sees the
       phone twice, so pass `-s <serial>` or unplug. Each PC needs its own pairing (Matt reads the code off the
       phone: Developer options → Wireless debugging → Pair device with pairing code).
-- [ ] The in-app update check points at ryanbr: `android/.../update/UpdateCheck.kt` line 27 (`ENDPOINT`) and
-      `Strand/System/UpdateChecker.swift` line 31. Point it at `mattblueclan/noop` once the fork publishes its
-      own releases.
+- [x] Update check points at the fork (2026-12-07): `ENDPOINT` in `android/.../update/UpdateCheck.kt` reads
+      `mattblueclan/noop/releases/latest` (one `// fork` line). GitHub's "latest" skips prereleases, so the rolling
+      `testing-latest` snapshot is never offered; only a release from the **Release build (fork)** workflow
+      (`fork-release.yml`: bumps versionName/versionCode, tags `v<version>`) counts. Until the first one exists the
+      check reads "couldn't check". Caveats: that workflow's APK is `com.mattblueclan.target.staging`, a separate app
+      from the `.debug` build on Matt's phone (both signed with the committed `android/fork-debug.keystore`), and a
+      fork patch bump (12.1.1) can collide with upstream's next version, so after an upstream merge keep the higher
+      versionName. The Swift `UpdateChecker.swift` and the About screen's "Project home" link still point at ryanbr.
 - [x] Renamed to "Target" with app ID `com.mattblueclan.target` (2026-12-05). It's a separate app from the old
       `com.noop.whoop.debug` install, so Matt re-imports the WHOOP zip and re-pairs the strap in Target.
 - [x] Target launcher icon (B2), in-app rename to Target, and the Blue Clan colour theme (2026-12-05).
