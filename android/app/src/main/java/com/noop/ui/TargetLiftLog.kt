@@ -344,7 +344,7 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
                     Text("Recent sessions", style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                     TextButton(onClick = { logging = true }) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(Metrics.space4)); Text("Log past workout")
+                        Spacer(Modifier.width(Metrics.space4)); Text("Log past")
                     }
                 }
             }

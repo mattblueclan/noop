@@ -2,6 +2,7 @@ package com.noop.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -156,13 +157,14 @@ fun TargetLiftCalendar(deviceId: String, revision: Int, onOpen: (LiftSessionRow)
             cells.chunked(7).forEach { week ->
                 Row {
                     week.forEach { d ->
-                        Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).height(40.dp), contentAlignment = Alignment.Center) {
                             if (d != null) {
                                 val list = byDay[d].orEmpty()
                                 val has = list.isNotEmpty()
                                 Box(
                                     Modifier.size(34.dp).clip(CircleShape)
-                                        .background(if (has) Palette.accent else Palette.surfaceRaised.copy(alpha = if (d == today) 1f else 0f))
+                                        .then(if (has) Modifier.background(Palette.accent) else Modifier)
+                                        .then(if (d == today) Modifier.border(2.dp, Palette.accent, CircleShape) else Modifier)
                                         .then(if (has) Modifier.clickable { if (list.size == 1) onOpen(list.first()) else choose = list } else Modifier),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -349,7 +351,7 @@ fun TargetLiftSessionEditor(vm: AppViewModel, session: LiftSessionRow?, onClose:
         }
     }
 
-    FullScreen(if (session == null) "Log a past workout" else "Edit ${session.programName ?: "session"}", onClose = { onClose(false) }, actions = {
+    FullScreen(if (session == null) "Log past workout" else "Edit ${session.programName ?: "session"}", onClose = { onClose(false) }, actions = {
         Button(onClick = { save() }, enabled = !saving && exercises.any { e -> e.sets.any { (TargetLift.parse(it.reps) ?: 0.0) > 0 } }) { Text("Save") }
     }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Metrics.space16), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
@@ -367,7 +369,10 @@ fun TargetLiftSessionEditor(vm: AppViewModel, session: LiftSessionRow?, onClose:
                                 OutlinedButton(onClick = {
                                     android.app.TimePickerDialog(context, { _, h, m -> time = LocalTime.of(h, m) }, time.hour, time.minute, true).show()
                                 }) { Text(time.format(DateTimeFormatter.ofPattern("HH:mm"))) }
-                                NumberField(minutes, "60", decimal = false, onChange = { minutes = it }, modifier = Modifier.weight(1f))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metrics.space8)) {
+                                Text("Length", style = NoopType.subhead, color = Palette.textSecondary)
+                                NumberField(minutes, "60", decimal = false, onChange = { minutes = it }, modifier = Modifier.width(96.dp))
                                 Text("min", style = NoopType.subhead, color = Palette.textSecondary)
                             }
                             Text("Saved as a Weightlifting workout too. If the strap was worn then, its heart rate scores the strain.",
