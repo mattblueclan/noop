@@ -302,7 +302,8 @@ with the normal Weightlifting workout, so Strain is unchanged.
   replacing that session's sets). Lift Log → **Log past workout** takes date, start time, length and an optional
   routine to prefill; it also saves a manual Weightlifting workout (`vm.saveManualWorkout`), so it appears in
   Workouts and is scored from the strap's heart rate for that window if the strap was worn.
-- **Not checked on the phone yet** (it was locked when Phase 2 was installed).
+- **Checked on the phone 2026-12-07:** the week card, calendar and the Log past workout form (nothing saved). The live
+  session's rest timer, PR banner, supersets and finish summary, and the session editor, wait for a real workout.
 - **Next:** Phase 3 (session RPE, Muscular load, an optional lifting share of Strain). Plan agreed with Matt
   2026-12-07.
 
