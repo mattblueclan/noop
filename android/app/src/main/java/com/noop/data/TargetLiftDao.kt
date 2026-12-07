@@ -85,6 +85,12 @@ interface TargetLiftDao {
     )
     suspend fun routinesUsing(deviceId: String, name: String): List<String>
 
+    @Query("UPDATE liftProgramItem SET restSec = :sec WHERE programId = :programId AND exercise = :exercise COLLATE NOCASE")
+    suspend fun setRoutineRest(programId: String, exercise: String, sec: Int?)
+
+    @Query("SELECT * FROM liftSet WHERE sessionId IN (:ids) ORDER BY ord")
+    suspend fun setsForSessions(ids: List<String>): List<LiftSetEntity>
+
     // MARK: - Sessions
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

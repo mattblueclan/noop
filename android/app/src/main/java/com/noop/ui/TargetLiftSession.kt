@@ -1,22 +1,30 @@
 package com.noop.ui
 
 import android.content.Context
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -26,16 +34,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -59,12 +70,19 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.WorkoutSport
+import com.noop.data.LiftMuscle
 import com.noop.data.LiftSessionRow
 import com.noop.data.LiftSetEntity
 import com.noop.data.TargetExerciseStore
 import com.noop.data.TargetExercises
 import com.noop.data.TargetLift
+import com.noop.data.TargetLiftPlus
+import com.noop.data.TargetLiftPlus.SetType
 import com.noop.data.TargetLiftStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,12 +92,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Fork: the running lifting session ([TargetLift]).
+ * Fork: the running lifting session ([TargetLift], Phase 2 features in [TargetLiftPlus]).
  *
  * [TargetLiftController] owns the session above any screen, so closing the session screen only minimises
  * it: the workout keeps recording and Today shows "Chest Day in progress". Every completed set is written
  * to the database the moment it is ticked, so a crash or swipe-away loses nothing that was logged. On a
  * relaunch the session is rebuilt from the open `liftSession` row and its sets ([TargetLiftController.resume]).
+ *
+ * Phase 2: a rest timer that starts when a set is ticked (strap buzz + phone vibration at the end), a
+ * "Previous" column, set types (warm-up, drop, to failure) and RPE, personal records flagged as they
+ * happen, a progression suggestion, supersets, a plate calculator and a summary when the session ends.
  */
 object TargetLiftController {
 
@@ -89,6 +111,9 @@ object TargetLiftController {
         val weight: String = "",
         val reps: String = "",
         val done: LiftSetEntity? = null,
+        val type: SetType = SetType.WORKING,
+        val rpe: Double? = null,
+        val prs: List<TargetLiftPlus.PrKind> = emptyList(),
     )
 
     data class Line(
@@ -97,49 +122,104 @@ object TargetLiftController {
         val lastTime: List<LiftSetEntity>,
         val targetWeightKg: Double? = null,
         val targetReps: Int? = null,
+        val restSec: Int? = null,
+        val records: TargetLiftPlus.Records = TargetLiftPlus.Records(),
+        val hadHistory: Boolean = false,
+        val suggestedKg: Double? = null,
     )
 
-    data class Live(val session: LiftSessionRow, val lines: List<Line>) {
+    data class Live(val session: LiftSessionRow, val lines: List<Line>, val groups: List<List<String>> = emptyList()) {
         val doneSets: List<LiftSetEntity> get() = lines.flatMap { l -> l.slots.mapNotNull { it.done } }
         val title: String get() = session.programName ?: "Lifting"
+        val groupIdx: List<Int?> get() = TargetLiftPlus.groupIndexes(lines.map { it.exercise }, groups)
     }
+
+    data class Rest(val endsAtMs: Long, val totalSec: Int)
+
+    data class Summary(
+        val title: String,
+        val startTs: Long,
+        val durationSec: Long,
+        val sets: Int,
+        val volumeKg: Double?,
+        val prs: List<Pair<String, TargetLiftPlus.PrKind>>,
+        val groups: Map<TargetExercises.Group, Double>,
+        val avgHr: Int?,
+        val strain: Double?,
+        val exercises: List<Pair<String, String>>,
+    )
 
     private val _live = MutableStateFlow<Live?>(null)
     val live: StateFlow<Live?> = _live.asStateFlow()
+    private val _rest = MutableStateFlow<Rest?>(null)
+    val rest: StateFlow<Rest?> = _rest.asStateFlow()
+    private val _banner = MutableStateFlow<String?>(null)
+    val banner: StateFlow<String?> = _banner.asStateFlow()
+    private val _summary = MutableStateFlow<Summary?>(null)
+    val summary: StateFlow<Summary?> = _summary.asStateFlow()
+
     private val lock = Mutex()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var restJob: Job? = null
+    private var bannerJob: Job? = null
+    private var appContext: Context? = null
+    /** Buzzes the strap when rest is over (set from the view model at start/resume; gated by the Workout haptic toggle). */
+    private var strapBuzz: (() -> Unit)? = null
 
     private fun store(context: Context) = TargetLiftStore.from(context.applicationContext)
     private fun nowS() = System.currentTimeMillis() / 1000L
 
     private fun sport() = WorkoutSport.all.firstOrNull { it.name == TargetLift.SPORT } ?: WorkoutSport.default
 
+    private fun attach(context: Context, vm: AppViewModel) {
+        appContext = context.applicationContext
+        strapBuzz = { vm.buzz(1, HapticPrefs.WORKOUT) }
+    }
+
     private suspend fun line(
-        store: TargetLiftStore, deviceId: String, sessionId: String, exercise: String,
-        sets: Int, targetReps: Int?, targetWeightKg: Double?,
+        context: Context, store: TargetLiftStore, deviceId: String, sessionId: String, exercise: String,
+        sets: Int, targetReps: Int?, targetWeightKg: Double?, restSec: Int?,
     ): Line {
         val last = runCatching { store.lastTime(deviceId, exercise, sessionId) }.getOrDefault(emptyList())
+        val history = runCatching { store.history(deviceId, exercise) }.getOrDefault(emptyList())
+            .map { it.set }.filter { it.sessionId != sessionId }
+        val pounds = TargetLift.usesPounds(context)
+        val suggested = TargetLiftPlus.suggestedWeightKg(last, targetReps, pounds)
         val count = sets.coerceAtLeast(1)
+        fun hint(i: Int): TargetLift.Hint {
+            val h = TargetLift.hintFor(i, last, targetWeightKg, targetReps)
+            return if (suggested != null) TargetLift.Hint(suggested, targetReps ?: h.reps) else h
+        }
         return Line(
             exercise = exercise,
-            slots = (1..count).map { Slot(it, TargetLift.hintFor(it, last, targetWeightKg, targetReps)) },
+            slots = (1..count).map { Slot(it, hint(it)) },
             lastTime = last,
             targetWeightKg = targetWeightKg,
             targetReps = targetReps,
+            restSec = restSec,
+            records = TargetLiftPlus.records(history),
+            hadHistory = history.any { (it.reps ?: 0) > 0 },
+            suggestedKg = suggested,
         )
     }
 
     /** Start [programId]'s routine (null = an empty session) as a new Weightlifting workout. */
     suspend fun start(context: Context, vm: AppViewModel, programId: String?) = lock.withLock {
         if (vm.activeWorkout.value != null || _live.value != null) return@withLock
+        attach(context, vm)
+        _summary.value = null
         val store = store(context)
         val program = programId?.let { store.program(it) }
         val lines = programId?.let { store.routineLines(it) }.orEmpty()
         vm.startWorkout(sport(), gpsEnabled = false)
         val startTs = (vm.activeWorkout.value?.startMs ?: System.currentTimeMillis()) / 1000L
         val session = store.startSession(vm.deviceId, startTs, program?.id, program?.name)
+        val groups = programId?.let { TargetLiftPlus.supersets(context, TargetLiftPlus.programKey(it)) }.orEmpty()
+        TargetLiftPlus.saveSupersets(context, TargetLiftPlus.sessionKey(session.id), groups)
         _live.value = Live(
             session,
-            lines.map { line(store, vm.deviceId, session.id, it.exercise, it.sets, it.reps, it.weightKg) },
+            lines.map { line(context, store, vm.deviceId, session.id, it.exercise, it.sets, it.reps, it.weightKg, it.restSec) },
+            groups,
         )
     }
 
@@ -157,6 +237,7 @@ object TargetLiftController {
             if (nowS() - open.startTs > 12 * 3600L) store.finishSession(open.id, open.startTs + 3600L)
             return@withLock
         }
+        attach(context, vm)
         val done = store.sets(open.id)
         val planned = open.programId?.let { store.routineLines(it) }.orEmpty()
         val names = (planned.map { it.exercise } + done.map { it.exercise }).distinctBy { it.lowercase() }
@@ -164,10 +245,15 @@ object TargetLiftController {
             val plan = planned.firstOrNull { it.exercise.equals(name, true) }
             val logged = done.filter { it.exercise.equals(name, true) }
             val count = maxOf(plan?.sets ?: 0, logged.maxOfOrNull { it.setIndex } ?: 0)
-            val base = line(store, vm.deviceId, open.id, name, count, plan?.reps, plan?.weightKg)
-            base.copy(slots = base.slots.map { s -> s.copy(done = logged.firstOrNull { it.setIndex == s.setIndex }) })
+            val base = line(context, store, vm.deviceId, open.id, name, count, plan?.reps, plan?.weightKg, plan?.restSec)
+            var records = base.records
+            base.copy(slots = base.slots.map { s ->
+                val d = logged.firstOrNull { it.setIndex == s.setIndex }
+                if (d != null) records = TargetLiftPlus.plus(records, d)
+                s.copy(done = d, type = d?.let { TargetLiftPlus.typeOf(it) } ?: s.type, rpe = d?.rpe ?: s.rpe)
+            }).copy(records = records)
         }
-        _live.value = Live(open, lines)
+        _live.value = Live(open, lines, TargetLiftPlus.supersets(context, TargetLiftPlus.sessionKey(open.id)))
     }
 
     private fun update(lineIdx: Int, change: (Line) -> Line) {
@@ -191,17 +277,45 @@ object TargetLiftController {
         val weightKg = TargetLift.parse(slot.weight)?.let { TargetLift.toKg(it, pounds) } ?: slot.hint.weightKg
         val reps = TargetLift.parse(slot.reps)?.toInt() ?: slot.hint.reps
         if (reps == null || reps <= 0) return@withLock false
+        val store = store(context)
         // Muscles as the exercise is tagged now, snapshotted onto the set (upstream's LiftSetEntity contract).
         val (primary, secondary) = runCatching { TargetExerciseStore(context.applicationContext).musclesFor(l.session.deviceId, line.exercise) }
             .getOrDefault(null to null)
-        val row = LiftSetEntity(
-            id = TargetLift.newId(), deviceId = l.session.deviceId, sessionId = l.session.id,
-            ord = l.doneSets.size, exercise = line.exercise, primaryMuscle = primary, secondaryMuscles = secondary,
-            setIndex = slot.setIndex, weightKg = weightKg, reps = reps, endTs = nowS(),
+        val now = nowS()
+        val row = TargetLiftPlus.withType(
+            LiftSetEntity(
+                id = TargetLift.newId(), deviceId = l.session.deviceId, sessionId = l.session.id,
+                ord = l.doneSets.size, exercise = line.exercise, primaryMuscle = primary, secondaryMuscles = secondary,
+                setIndex = slot.setIndex, weightKg = weightKg, reps = reps, rpe = slot.rpe, endTs = now,
+            ),
+            slot.type,
         )
-        store(context).saveSet(row)
-        update(lineIdx) { ln -> ln.copy(slots = ln.slots.toMutableList().also { it[slotIdx] = slot.copy(done = row) }) }
+        store.saveSet(row)
+        // The rest actually taken after the previous set is the gap to this one (upstream's restSec meaning).
+        val prev = l.doneSets.maxByOrNull { it.endTs ?: 0L }
+        val prevRest = prev?.endTs?.let { (now - it).toInt() }?.takeIf { it in 1..1800 }
+        if (prev != null && prevRest != null) {
+            val updated = prev.copy(restSec = prevRest)
+            store.saveSet(updated)
+            replaceDone(updated)
+        }
+        val prs = if (line.hadHistory) TargetLiftPlus.newRecords(row, line.records) else emptyList()
+        update(lineIdx) { ln ->
+            ln.copy(
+                slots = ln.slots.toMutableList().also { it[slotIdx] = slot.copy(done = row, prs = prs) },
+                records = TargetLiftPlus.plus(ln.records, row),
+            )
+        }
+        if (prs.isNotEmpty()) showBanner("New record · ${line.exercise}: ${prs.joinToString { it.label.lowercase() }}")
+        if (TargetLiftPlus.restsAfter(lineIdx, l.groupIdx)) startRest(line.restSec ?: TargetLiftPlus.defaultRest(context))
         true
+    }
+
+    private fun replaceDone(row: LiftSetEntity) {
+        val l = _live.value ?: return
+        _live.value = l.copy(lines = l.lines.map { ln ->
+            ln.copy(slots = ln.slots.map { s -> if (s.done?.id == row.id) s.copy(done = row) else s })
+        })
     }
 
     /** Un-tick a logged set; its numbers go back into the fields so they can be corrected. */
@@ -212,7 +326,7 @@ object TargetLiftController {
         update(lineIdx) { ln ->
             ln.copy(slots = ln.slots.toMutableList().also {
                 it[slotIdx] = slot.copy(
-                    done = null,
+                    done = null, prs = emptyList(),
                     weight = done.weightKg?.let { kg -> TargetLift.formatWeight(kg, pounds) } ?: "",
                     reps = done.reps?.toString() ?: "",
                 )
@@ -220,9 +334,27 @@ object TargetLiftController {
         }
     }
 
+    /** Change a set's type (and its saved row, if it is already logged). */
+    suspend fun setType(context: Context, lineIdx: Int, slotIdx: Int, type: SetType) = lock.withLock {
+        val slot = _live.value?.lines?.getOrNull(lineIdx)?.slots?.getOrNull(slotIdx) ?: return@withLock
+        val done = slot.done?.let { TargetLiftPlus.withType(it, type) }
+        if (done != null) store(context).saveSet(done)
+        update(lineIdx) { ln -> ln.copy(slots = ln.slots.toMutableList().also { it[slotIdx] = slot.copy(type = type, done = done) }) }
+    }
+
+    /** Set or clear a set's RPE (1–10). */
+    suspend fun setRpe(context: Context, lineIdx: Int, slotIdx: Int, rpe: Double?) = lock.withLock {
+        val slot = _live.value?.lines?.getOrNull(lineIdx)?.slots?.getOrNull(slotIdx) ?: return@withLock
+        val done = slot.done?.copy(rpe = rpe)
+        if (done != null) store(context).saveSet(done)
+        update(lineIdx) { ln -> ln.copy(slots = ln.slots.toMutableList().also { it[slotIdx] = slot.copy(rpe = rpe, done = done) }) }
+    }
+
     fun addSet(lineIdx: Int) = update(lineIdx) { ln ->
         val i = (ln.slots.maxOfOrNull { it.setIndex } ?: 0) + 1
-        ln.copy(slots = ln.slots + Slot(i, TargetLift.hintFor(i, ln.lastTime, ln.targetWeightKg, ln.targetReps)))
+        val base = TargetLift.hintFor(i, ln.lastTime, ln.targetWeightKg, ln.targetReps)
+        val hint = if (ln.suggestedKg != null) TargetLift.Hint(ln.suggestedKg, ln.targetReps ?: base.reps) else base
+        ln.copy(slots = ln.slots + Slot(i, hint))
     }
 
     /** Remove the last set if it hasn't been logged (a planned set that won't happen). */
@@ -236,17 +368,20 @@ object TargetLiftController {
         if (clean.isEmpty() || l.lines.any { it.exercise.equals(clean, true) }) return@withLock
         val store = store(context)
         store.rememberExercise(l.session.deviceId, clean, null)
-        val ln = line(store, l.session.deviceId, l.session.id, clean, maxOf(1, line0Sets(l)), null, null)
+        val ln = line(context, store, l.session.deviceId, l.session.id, clean, maxOf(1, line0Sets(l)), null, null, null)
         _live.value = l.copy(lines = l.lines + ln)
     }
 
     /** An exercise was renamed in the library (its logged sets already were): follow it in the running session. */
     fun renamed(oldName: String, newName: String) {
         val l = _live.value ?: return
-        _live.value = l.copy(lines = l.lines.map { ln ->
-            if (!ln.exercise.equals(oldName, ignoreCase = true)) ln
-            else ln.copy(exercise = newName, slots = ln.slots.map { s -> s.copy(done = s.done?.copy(exercise = newName)) })
-        })
+        _live.value = l.copy(
+            lines = l.lines.map { ln ->
+                if (!ln.exercise.equals(oldName, ignoreCase = true)) ln
+                else ln.copy(exercise = newName, slots = ln.slots.map { s -> s.copy(done = s.done?.copy(exercise = newName)) })
+            },
+            groups = l.groups.map { g -> g.map { if (it.equals(oldName, true)) newName else it } },
+        )
     }
 
     /** Swap a line for another exercise, keeping its number of sets. Only before any of its sets is logged. */
@@ -255,30 +390,112 @@ object TargetLiftController {
         val old = l.lines.getOrNull(lineIdx) ?: return@withLock false
         val clean = name.trim()
         if (clean.isEmpty() || old.slots.any { it.done != null }) return@withLock false
-        if (l.lines.anyIndexed { i, ln -> i != lineIdx && ln.exercise.equals(clean, true) }) return@withLock false
+        if (l.lines.filterIndexed { i, _ -> i != lineIdx }.any { it.exercise.equals(clean, true) }) return@withLock false
         val store = store(context)
         store.rememberExercise(l.session.deviceId, clean, null)
-        val ln = line(store, l.session.deviceId, l.session.id, clean, old.slots.size, old.targetReps, null)
-        _live.value = l.copy(lines = l.lines.toMutableList().also { it[lineIdx] = ln })
+        val ln = line(context, store, l.session.deviceId, l.session.id, clean, old.slots.size, old.targetReps, null, old.restSec)
+        val groups = l.groups.map { g -> g.map { if (it.equals(old.exercise, true)) clean else it } }
+        _live.value = l.copy(lines = l.lines.toMutableList().also { it[lineIdx] = ln }, groups = groups)
+        TargetLiftPlus.saveSupersets(context, TargetLiftPlus.sessionKey(l.session.id), groups)
         true
     }
 
-    private fun <T> List<T>.anyIndexed(p: (Int, T) -> Boolean): Boolean { forEachIndexed { i, v -> if (p(i, v)) return true }; return false }
+    /** Join line [lineIdx] with the next one as a superset, or take it out of its superset. */
+    fun toggleSuperset(context: Context, lineIdx: Int) {
+        val l = _live.value ?: return
+        val groups = TargetLiftPlus.toggleSuperset(l.lines.map { it.exercise }, l.groups, lineIdx)
+        _live.value = l.copy(groups = groups)
+        TargetLiftPlus.saveSupersets(context, TargetLiftPlus.sessionKey(l.session.id), groups)
+    }
+
+    /** Rest for [lineIdx]'s exercise from now on; saved to the routine when the session has one. */
+    suspend fun setRestFor(context: Context, lineIdx: Int, sec: Int) {
+        val l = _live.value ?: return
+        val ln = l.lines.getOrNull(lineIdx) ?: return
+        update(lineIdx) { it.copy(restSec = sec) }
+        l.session.programId?.let { runCatching { store(context).setRoutineRest(it, ln.exercise, sec) } }
+    }
 
     private fun line0Sets(l: Live) = l.lines.firstOrNull()?.slots?.size ?: 3
 
-    /** Finish: close the session and end (save) the workout. */
+    // MARK: - Rest timer
+
+    fun startRest(sec: Int, total: Int = sec) {
+        restJob?.cancel()
+        if (sec <= 0) { _rest.value = null; return }
+        val r = Rest(System.currentTimeMillis() + sec * 1000L, maxOf(total, sec))
+        _rest.value = r
+        restJob = scope.launch {
+            delay(sec * 1000L)
+            if (_rest.value == r) { _rest.value = null; restOver() }
+        }
+    }
+
+    fun adjustRest(deltaSec: Int) {
+        val r = _rest.value ?: return
+        val remaining = ((r.endsAtMs - System.currentTimeMillis()) / 1000L).toInt() + deltaSec
+        if (remaining <= 0) skipRest() else startRest(remaining, r.totalSec)
+    }
+
+    fun skipRest() { restJob?.cancel(); _rest.value = null }
+
+    private fun restOver() {
+        strapBuzz?.invoke()
+        val ctx = appContext ?: return
+        runCatching {
+            @Suppress("DEPRECATION")
+            val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250), -1))
+        }
+    }
+
+    private fun showBanner(text: String) {
+        bannerJob?.cancel()
+        _banner.value = text
+        bannerJob = scope.launch { delay(5000); _banner.value = null }
+    }
+
+    // MARK: - End
+
+    /** Finish: close the session, end (save) the workout and keep a summary to show. */
     suspend fun finish(context: Context, vm: AppViewModel) = lock.withLock {
         val l = _live.value ?: return@withLock
+        val w = vm.activeWorkout.value
+        val nowMs = System.currentTimeMillis()
+        val items = runCatching { TargetExerciseStore(context.applicationContext).items(l.session.deviceId) }.getOrDefault(emptyList())
+            .associateBy { it.name.lowercase() }
+        val sets = l.doneSets
+        val pounds = TargetLift.usesPounds(context)
+        _summary.value = Summary(
+            title = l.title,
+            startTs = l.session.startTs,
+            durationSec = w?.let { ((nowMs - it.startMs - it.pausedDurationMs) / 1000L).coerceAtLeast(0) } ?: (nowS() - l.session.startTs),
+            sets = sets.count { !it.isWarmup && (it.reps ?: 0) > 0 },
+            volumeKg = TargetLift.volumeKg(sets),
+            prs = l.lines.flatMap { ln -> ln.slots.flatMap { s -> s.prs.map { ln.exercise to it } } }.distinct(),
+            groups = TargetLiftPlus.groupSets(sets) { name ->
+                items[name.lowercase()]?.let { it.primary to it.secondary } ?: (null to emptyList<LiftMuscle>())
+            },
+            avgHr = w?.avgHr?.takeIf { it > 0 },
+            strain = w?.liveStrain,
+            exercises = l.lines.mapNotNull { ln ->
+                val done = ln.slots.mapNotNull { it.done }
+                if (done.isEmpty()) null else ln.exercise to TargetLift.summary(done, pounds)
+            },
+        )
         store(context).finishSession(l.session.id)
+        skipRest()
         _live.value = null
         vm.endWorkout()
     }
+
+    fun dismissSummary() { _summary.value = null }
 
     /** Throw the session away: its sets and the workout. */
     suspend fun discard(context: Context, vm: AppViewModel) = lock.withLock {
         val l = _live.value ?: return@withLock
         store(context).deleteSession(l.session.id)
+        skipRest()
         _live.value = null
         vm.discardWorkout()
     }
@@ -287,6 +504,7 @@ object TargetLiftController {
     suspend fun workoutEnded(context: Context) = lock.withLock {
         val l = _live.value ?: return@withLock
         store(context).finishSession(l.session.id)
+        skipRest()
         _live.value = null
     }
 }
@@ -299,29 +517,51 @@ fun TargetLiftSessionDialog(vm: AppViewModel, onClose: () -> Unit) {
     }
 }
 
+/** Superset colours, cycled: design tokens only. */
+@Composable
+private fun groupColor(i: Int) = listOf(Palette.accent, Palette.metricAmber, Palette.statusPositive)[i % 3]
+
+/** "45 min" or "1 h 05 m". */
+internal fun durationLabel(sec: Long): String {
+    val m = sec / 60
+    return if (m >= 60) "%d h %02d m".format(m / 60, m % 60) else "$m min"
+}
+
 @Composable
 private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val live by TargetLiftController.live.collectAsStateWithLifecycle()
+    val summary by TargetLiftController.summary.collectAsStateWithLifecycle()
+    val rest by TargetLiftController.rest.collectAsStateWithLifecycle()
+    val banner by TargetLiftController.banner.collectAsStateWithLifecycle()
     val workout by vm.activeWorkout.collectAsStateWithLifecycle()
     val pounds = remember { TargetLift.usesPounds(context) }
     val unit = if (pounds) "lb" else "kg"
+    val effortScale = remember { UnitPrefs.effortScale(context) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(500) } }
     var adding by remember { mutableStateOf(false) }
-    var swapping by remember { mutableStateOf<Int?>(null) }
-    var editing by remember { mutableStateOf<Pair<TargetExercises.Item?, String>?>(null) }
-    var cannotSwap by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var noReps by remember { mutableStateOf(false) }
+    var swapping by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<Pair<TargetExercises.Item?, String>?>(null) }
+    var cannotSwap by remember { mutableStateOf(false) }
+    var plateFor by remember { mutableStateOf<Double?>(null) }
+    var restFor by remember { mutableStateOf<Int?>(null) }
 
     val session = live
     if (session == null) {
-        LaunchedEffect(Unit) { onClose() }
+        val s = summary
+        if (s != null) {
+            TargetLiftSummaryScreen(s, pounds, effortScale) { TargetLiftController.dismissSummary(); onClose() }
+        } else {
+            LaunchedEffect(Unit) { onClose() }
+        }
         return
     }
+    val groupIdx = session.groupIdx
 
     Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -337,7 +577,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Button(onClick = { confirmFinish = true }) { Text("Finish") }
             }
-            // Live strip: time, heart rate, strain, volume.
+            // Live strip: time, heart rate, strain (on the user's scale, as on Today), volume.
             val elapsed = workout?.let { ((now - it.startMs - it.pausedDurationMs) / 1000L).coerceAtLeast(0) } ?: 0L
             val hr = workout?.samples?.lastOrNull()?.bpm
             val volume = TargetLift.volumeKg(session.doneSets)
@@ -345,14 +585,26 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = Metrics.screenPadding, vertical = Metrics.space4),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                LiveFigure("Time", "%d:%02d".format(elapsed / 60, elapsed % 60))
+                LiveFigure("Time", TargetLiftPlus.formatClock(elapsed))
                 LiveFigure("Heart rate", hr?.toString() ?: "–")
-                LiveFigure("Strain", workout?.let { "%.1f".format(it.liveStrain) } ?: "–")
+                LiveFigure("Strain", workout?.let { UnitFormatter.effortDisplay(it.liveStrain, effortScale) } ?: "–")
                 LiveFigure("Volume ($unit)", volume?.let { TargetLift.formatNumber(Math.round(TargetLift.toDisplay(it, pounds)).toDouble()) } ?: "–")
+            }
+            banner?.let { b ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Metrics.space16, vertical = Metrics.space4)
+                        .clip(RoundedCornerShape(Metrics.cornerSm)).background(Palette.metricAmber.copy(alpha = 0.18f))
+                        .padding(Metrics.space10),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = Palette.metricAmber, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(Metrics.space8))
+                    Text(b, style = NoopType.subhead, color = Palette.textPrimary)
+                }
             }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(Metrics.space16),
+                contentPadding = PaddingValues(Metrics.space16),
                 verticalArrangement = Arrangement.spacedBy(Metrics.gap),
             ) {
                 if (session.lines.isEmpty()) {
@@ -361,26 +613,51 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                     }
                 }
                 itemsIndexed(session.lines, key = { _, l -> l.exercise }) { li, line ->
-                    ExerciseCard(
-                        line = line, pounds = pounds, unit = unit,
-                        onEdit = { si, w, r -> TargetLiftController.edit(li, si, w, r) },
-                        onToggle = { si ->
-                            scope.launch {
-                                if (line.slots[si].done != null) TargetLiftController.undo(context, li, si, pounds)
-                                else if (!TargetLiftController.complete(context, li, si, pounds)) noReps = true
+                    val g = groupIdx.getOrNull(li)
+                    val firstOfGroup = g != null && groupIdx.getOrNull(li - 1) != g
+                    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+                        if (firstOfGroup) {
+                            Text("Superset ${'A' + g!!} · no rest between", style = NoopType.caption, color = groupColor(g))
+                        }
+                        Row(Modifier.height(IntrinsicSize.Min)) {
+                            if (g != null) {
+                                Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(groupColor(g)))
+                                Spacer(Modifier.width(Metrics.space6))
                             }
-                        },
-                        onAddSet = { TargetLiftController.addSet(li) },
-                        onRemoveSet = { TargetLiftController.removeSet(li) },
-                        onSwap = { if (line.slots.any { it.done != null }) cannotSwap = true else swapping = li },
-                        onEditExercise = {
-                            scope.launch {
-                                val item = runCatching { TargetExerciseStore(context).items(vm.deviceId) }.getOrDefault(emptyList())
-                                    .firstOrNull { it.name.equals(line.exercise, ignoreCase = true) }
-                                editing = item to line.exercise
+                            Box(Modifier.weight(1f)) {
+                                ExerciseCard(
+                                    line = line, pounds = pounds, unit = unit,
+                                    inSuperset = g != null, hasNext = li < session.lines.size - 1,
+                                    onEdit = { si, w, r -> TargetLiftController.edit(li, si, w, r) },
+                                    onToggle = { si ->
+                                        scope.launch {
+                                            if (line.slots[si].done != null) TargetLiftController.undo(context, li, si, pounds)
+                                            else if (!TargetLiftController.complete(context, li, si, pounds)) noReps = true
+                                        }
+                                    },
+                                    onType = { si, t -> scope.launch { TargetLiftController.setType(context, li, si, t) } },
+                                    onRpe = { si, r -> scope.launch { TargetLiftController.setRpe(context, li, si, r) } },
+                                    onAddSet = { TargetLiftController.addSet(li) },
+                                    onRemoveSet = { TargetLiftController.removeSet(li) },
+                                    onSwap = { if (line.slots.any { it.done != null }) cannotSwap = true else swapping = li },
+                                    onEditExercise = {
+                                        scope.launch {
+                                            val item = runCatching { TargetExerciseStore(context).items(vm.deviceId) }.getOrDefault(emptyList())
+                                                .firstOrNull { it.name.equals(line.exercise, ignoreCase = true) }
+                                            editing = item to line.exercise
+                                        }
+                                    },
+                                    onSuperset = { TargetLiftController.toggleSuperset(context, li) },
+                                    onPlates = {
+                                        val slot = line.slots.firstOrNull { it.done == null } ?: line.slots.last()
+                                        plateFor = TargetLift.parse(slot.weight)
+                                            ?: (slot.done?.weightKg ?: slot.hint.weightKg)?.let { TargetLift.toDisplay(it, pounds) } ?: 0.0
+                                    },
+                                    onRest = { restFor = li },
+                                )
                             }
-                        },
-                    )
+                        }
+                    }
                 }
                 item {
                     OutlinedButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {
@@ -395,6 +672,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                     }
                 }
             }
+            rest?.let { r -> RestBar(r, now) }
         }
     }
 
@@ -417,6 +695,19 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
     }
     editing?.let { (item, name) ->
         TargetExerciseEditor(vm.deviceId, item, initialName = name, onDismiss = { editing = null }) { _, _ -> editing = null }
+    }
+    plateFor?.let { w -> PlateCalculatorDialog(w, pounds) { plateFor = null } }
+    restFor?.let { li ->
+        val line = session.lines.getOrNull(li)
+        RestPickerDialog(
+            exercise = line?.exercise ?: "",
+            current = line?.restSec ?: TargetLiftPlus.defaultRest(context),
+            onDismiss = { restFor = null },
+        ) { sec, forAll ->
+            restFor = null
+            if (forAll) TargetLiftPlus.setDefaultRest(context, sec)
+            else scope.launch { TargetLiftController.setRestFor(context, li, sec) }
+        }
     }
     if (cannotSwap) {
         AlertDialog(
@@ -448,7 +739,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
             confirmButton = {
                 Button(onClick = {
                     confirmFinish = false
-                    scope.launch { TargetLiftController.finish(context, vm); onClose() }
+                    scope.launch { TargetLiftController.finish(context, vm) }
                 }) { Text("Finish") }
             },
             dismissButton = { OutlinedButton(onClick = { confirmFinish = false }) { Text("Keep going") } },
@@ -474,6 +765,28 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
 }
 
 @Composable
+private fun RestBar(r: TargetLiftController.Rest, now: Long) {
+    val remaining = ((r.endsAtMs - now + 999) / 1000L).coerceAtLeast(0)
+    Column(
+        Modifier.fillMaxWidth().background(Palette.surfaceRaised).padding(horizontal = Metrics.space16, vertical = Metrics.space8),
+        verticalArrangement = Arrangement.spacedBy(Metrics.space6),
+    ) {
+        LinearProgressIndicator(
+            progress = { (remaining.toFloat() / r.totalSec.coerceAtLeast(1)).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(), color = Palette.accent, trackColor = Palette.hairlineStrong,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Rest", style = NoopType.subhead, color = Palette.textSecondary)
+            Spacer(Modifier.width(Metrics.space8))
+            Text(TargetLiftPlus.formatClock(remaining), style = NoopType.title2, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+            TextButton(onClick = { TargetLiftController.adjustRest(-15) }) { Text("−15") }
+            TextButton(onClick = { TargetLiftController.adjustRest(15) }) { Text("+15") }
+            TextButton(onClick = { TargetLiftController.skipRest() }) { Text("Skip") }
+        }
+    }
+}
+
+@Composable
 private fun LiveFigure(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = NoopType.bodyNumber, color = Palette.textPrimary)
@@ -486,34 +799,37 @@ private fun ExerciseCard(
     line: TargetLiftController.Line,
     pounds: Boolean,
     unit: String,
+    inSuperset: Boolean,
+    hasNext: Boolean,
     onEdit: (Int, String?, String?) -> Unit,
     onToggle: (Int) -> Unit,
+    onType: (Int, SetType) -> Unit,
+    onRpe: (Int, Double?) -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: () -> Unit,
     onSwap: () -> Unit,
     onEditExercise: () -> Unit,
+    onSuperset: () -> Unit,
+    onPlates: () -> Unit,
+    onRest: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     NoopCard(padding = Metrics.cardPadding) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-            Box {
-                Row(
-                    Modifier.clip(RoundedCornerShape(Metrics.cornerSm)).clickable(onClickLabel = "Change ${line.exercise}") { menu = true },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(Metrics.space4))
-                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.textTertiary, modifier = Modifier.size(16.dp))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Palette.surfaceRaised)) {
-                    DropdownMenuItem(
-                        text = { Text("Swap for another exercise", style = NoopType.body, color = Palette.textPrimary) },
-                        onClick = { menu = false; onSwap() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Edit this exercise (name, muscles)", style = NoopType.body, color = Palette.textPrimary) },
-                        onClick = { menu = false; onEditExercise() },
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "More for ${line.exercise}", tint = Palette.textSecondary)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Palette.surfaceRaised)) {
+                        MenuRow("Swap for another exercise") { menu = false; onSwap() }
+                        MenuRow("Edit this exercise (name, muscles)") { menu = false; onEditExercise() }
+                        if (inSuperset) MenuRow("Remove from superset") { menu = false; onSuperset() }
+                        else if (hasNext) MenuRow("Superset with the next exercise") { menu = false; onSuperset() }
+                        MenuRow("Rest time…") { menu = false; onRest() }
+                        MenuRow("Plate calculator") { menu = false; onPlates() }
+                    }
                 }
             }
             val last = TargetLift.summary(line.lastTime, pounds)
@@ -521,15 +837,26 @@ private fun ExerciseCard(
                 if (last.isEmpty()) "First time: numbers in grey are the routine's targets." else "Last time: $last",
                 style = NoopType.footnote, color = Palette.textSecondary,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Set", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.width(36.dp))
-                Text(unit, style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(Metrics.space8))
-                Text("Reps", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(56.dp))
+            line.suggestedKg?.let { kg ->
+                Text("You hit every target last time: try ${TargetLift.formatWeight(kg, pounds)} $unit today.",
+                    style = NoopType.footnote, color = Palette.accent)
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Set", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.width(40.dp))
+                Text("Previous", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.width(76.dp))
+                Text(unit, style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(Metrics.space6))
+                Text("Reps", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(52.dp))
+            }
+            val previous = line.lastTime.filter { (it.reps ?: 0) > 0 }
             line.slots.forEachIndexed { si, slot ->
-                SetRow(slot, pounds, onWeight = { onEdit(si, it, null) }, onReps = { onEdit(si, null, it) }, onToggle = { onToggle(si) })
+                val prev = previous.firstOrNull { it.setIndex == slot.setIndex }
+                SetRow(
+                    slot, pounds, prev,
+                    onWeight = { onEdit(si, it, null) }, onReps = { onEdit(si, null, it) }, onToggle = { onToggle(si) },
+                    onType = { onType(si, it) }, onRpe = { onRpe(si, it) },
+                )
             }
             Row {
                 TextButton(onClick = onAddSet) {
@@ -548,26 +875,60 @@ private fun ExerciseCard(
 }
 
 @Composable
+internal fun MenuRow(label: String, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(label, style = NoopType.body, color = Palette.textPrimary) }, onClick = onClick)
+}
+
+@Composable
+internal fun typeColor(t: SetType) = when (t) {
+    SetType.WARMUP -> Palette.metricAmber
+    SetType.DROP -> Palette.accent
+    SetType.FAILURE -> Palette.statusCritical
+    SetType.WORKING -> Palette.textSecondary
+}
+
+@Composable
 private fun SetRow(
     slot: TargetLiftController.Slot,
     pounds: Boolean,
+    previous: LiftSetEntity?,
     onWeight: (String) -> Unit,
     onReps: (String) -> Unit,
     onToggle: () -> Unit,
+    onType: (SetType) -> Unit,
+    onRpe: (Double?) -> Unit,
 ) {
     val done = slot.done
+    var menu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("${slot.setIndex}", style = NoopType.bodyNumber, color = Palette.textSecondary, modifier = Modifier.width(36.dp))
+        Box(Modifier.width(40.dp)) {
+            Column(
+                Modifier.clip(RoundedCornerShape(Metrics.cornerSm)).clickable(onClickLabel = "Set ${slot.setIndex} type and RPE") { menu = true }
+                    .padding(vertical = Metrics.space4, horizontal = Metrics.space2),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(slot.type.letter.ifEmpty { "${slot.setIndex}" }, style = NoopType.bodyNumber, color = typeColor(slot.type))
+                    if (slot.prs.isNotEmpty()) Icon(Icons.Filled.EmojiEvents, contentDescription = "Record", tint = Palette.metricAmber, modifier = Modifier.size(14.dp))
+                }
+                slot.rpe?.let { Text("@${TargetLift.formatNumber(it)}", style = NoopType.caption, color = Palette.textTertiary) }
+            }
+            SetTypeMenu(menu, slot.type, slot.rpe, onDismiss = { menu = false }, onType = { menu = false; onType(it) }, onRpe = { menu = false; onRpe(it) })
+        }
+        Text(
+            previous?.let { p -> if ((p.weightKg ?: 0.0) > 0) "${TargetLift.formatWeight(p.weightKg, pounds)}×${p.reps}" else "${p.reps} reps" } ?: "–",
+            style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(76.dp),
+        )
         if (done != null) {
             Text(TargetLift.formatWeight(done.weightKg, pounds), style = NoopType.bodyNumber, color = Palette.textPrimary,
                 modifier = Modifier.weight(1f).padding(start = Metrics.space12))
-            Spacer(Modifier.width(Metrics.space8))
+            Spacer(Modifier.width(Metrics.space6))
             Text("${done.reps ?: "–"}", style = NoopType.bodyNumber, color = Palette.textPrimary,
                 modifier = Modifier.weight(1f).padding(start = Metrics.space12))
         } else {
             NumberField(slot.weight, slot.hint.weightKg?.let { TargetLift.formatWeight(it, pounds) }, decimal = true,
                 onChange = onWeight, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(Metrics.space8))
+            Spacer(Modifier.width(Metrics.space6))
             NumberField(slot.reps, slot.hint.reps?.toString(), decimal = false, onChange = onReps, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.width(Metrics.space8))
@@ -581,6 +942,32 @@ private fun SetRow(
             Icon(Icons.Filled.Check, contentDescription = null,
                 tint = if (done != null) Palette.surfaceBase else Palette.textTertiary)
         }
+    }
+}
+
+/** The set-number menu: set type, then RPE 6–10 (tap again to clear). */
+@Composable
+internal fun SetTypeMenu(
+    expanded: Boolean, type: SetType, rpe: Double?,
+    onDismiss: () -> Unit, onType: (SetType) -> Unit, onRpe: (Double?) -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.background(Palette.surfaceRaised)) {
+        SetType.entries.forEach { t ->
+            DropdownMenuItem(
+                text = { Text((if (t.letter.isEmpty()) "" else "${t.letter}  ") + t.label, style = NoopType.body,
+                    color = if (t == type) Palette.accent else Palette.textPrimary) },
+                onClick = { onType(t) },
+            )
+        }
+        HorizontalDivider(color = Palette.hairlineStrong)
+        Text("How hard (RPE)", style = NoopType.caption, color = Palette.textSecondary,
+            modifier = Modifier.padding(horizontal = Metrics.space16, vertical = Metrics.space4))
+        Row(Modifier.padding(horizontal = Metrics.space8), horizontalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+            listOf(6.0, 7.0, 8.0, 9.0, 10.0).forEach { r ->
+                TargetChip(TargetLift.formatNumber(r), rpe == r, small = true) { onRpe(if (rpe == r) null else r) }
+            }
+        }
+        Spacer(Modifier.height(Metrics.space8))
     }
 }
 
@@ -602,4 +989,150 @@ internal fun NumberField(
         modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(Metrics.cornerSm),
     )
+}
+
+/** Plates per side for a barbell weight, in the user's unit. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PlateCalculatorDialog(initial: Double, pounds: Boolean, onDismiss: () -> Unit) {
+    val unit = if (pounds) "lb" else "kg"
+    val bars = if (pounds) listOf(45.0, 35.0, 15.0) else listOf(20.0, 15.0, 10.0)
+    var text by remember { mutableStateOf(if (initial > 0) TargetLift.formatNumber(initial) else "") }
+    var bar by remember { mutableStateOf(bars.first()) }
+    val total = TargetLift.parse(text) ?: 0.0
+    val load = TargetLiftPlus.plates(total, bar, if (pounds) TargetLiftPlus.PLATES_LB else TargetLiftPlus.PLATES_KG)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Plate calculator") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space10)) {
+                NumberField(text, "Total ($unit)", decimal = true, onChange = { text = it }, modifier = Modifier.fillMaxWidth())
+                Text("Bar", style = NoopType.caption, color = Palette.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                    bars.forEach { b -> TargetChip("${TargetLift.formatNumber(b)} $unit", bar == b, small = true) { bar = b } }
+                }
+                Text("Each side", style = NoopType.caption, color = Palette.textSecondary)
+                if (total <= bar) {
+                    Text(if (total > 0) "Just the bar." else "Type a total weight.", style = NoopType.body, color = Palette.textPrimary)
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space6), verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                        load.perSide.forEach { p -> TargetChip(TargetLift.formatNumber(p), true, small = true) {} }
+                    }
+                    if (load.leftover > 0) {
+                        Text("${TargetLift.formatNumber(load.leftover)} $unit can't be made with standard plates.",
+                            style = NoopType.footnote, color = Palette.textSecondary)
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onDismiss) { Text("Done") } },
+    )
+}
+
+/** Rest after each set for one exercise, or the default for every exercise. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RestPickerDialog(exercise: String, current: Int, onDismiss: () -> Unit, onPick: (Int, Boolean) -> Unit) {
+    var sec by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rest time") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space10)) {
+                Text("The timer starts when you tick a set and buzzes the phone (and the strap, if workout haptics are on) at the end.",
+                    style = NoopType.footnote, color = Palette.textSecondary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Metrics.space6), verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                    listOf(0, 30, 45, 60, 90, 120, 150, 180, 240, 300).forEach { s ->
+                        TargetChip(if (s == 0) "Off" else TargetLiftPlus.formatClock(s.toLong()), sec == s, small = true) { sec = s }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = { onPick(sec, false) }) { Text("This exercise") } },
+        dismissButton = { OutlinedButton(onClick = { onPick(sec, true) }) { Text("Default for all") } },
+    )
+}
+
+/** Shown when a session ends: time, sets, volume, records, muscles worked, heart rate and strain. */
+@Composable
+private fun TargetLiftSummaryScreen(s: TargetLiftController.Summary, pounds: Boolean, effortScale: EffortScale, onDone: () -> Unit) {
+    val unit = if (pounds) "lb" else "kg"
+    Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(Metrics.space16),
+                verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+                item {
+                    Column {
+                        Text("Workout complete", style = NoopType.caption, color = Palette.accent)
+                        Text(s.title, style = NoopType.title2, color = Palette.textPrimary)
+                    }
+                }
+                item {
+                    NoopCard(padding = Metrics.cardPadding) {
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            LiveFigure("Time", durationLabel(s.durationSec))
+                            LiveFigure("Sets", "${s.sets}")
+                            LiveFigure("Volume ($unit)", s.volumeKg?.let { TargetLift.formatNumber(Math.round(TargetLift.toDisplay(it, pounds)).toDouble()) } ?: "–")
+                            LiveFigure("Strain", s.strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: "–")
+                            LiveFigure("Avg HR", s.avgHr?.toString() ?: "–")
+                        }
+                    }
+                }
+                if (s.prs.isNotEmpty()) {
+                    item {
+                        NoopCard(padding = Metrics.cardPadding) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = Palette.metricAmber)
+                                    Spacer(Modifier.width(Metrics.space8))
+                                    Text("${s.prs.size} new record${if (s.prs.size == 1) "" else "s"}", style = NoopType.headline, color = Palette.textPrimary)
+                                }
+                                s.prs.forEach { (ex, kind) -> Text("$ex · ${kind.label}", style = NoopType.body, color = Palette.textPrimary) }
+                            }
+                        }
+                    }
+                }
+                if (s.groups.isNotEmpty()) {
+                    item {
+                        NoopCard(padding = Metrics.cardPadding) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                                Text("Sets by muscle group", style = NoopType.headline, color = Palette.textPrimary)
+                                MuscleBars(s.groups)
+                            }
+                        }
+                    }
+                }
+                if (s.exercises.isNotEmpty()) {
+                    item {
+                        NoopCard(padding = Metrics.cardPadding) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                                s.exercises.forEach { (ex, line) ->
+                                    Text(ex, style = NoopType.body, color = Palette.textPrimary)
+                                    Text(line, style = NoopType.footnote, color = Palette.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(Metrics.space16)) { Text("Done") }
+        }
+    }
+}
+
+/** Horizontal bars of working sets per muscle group (main muscle 1, secondary 0.5). */
+@Composable
+internal fun MuscleBars(groups: Map<TargetExercises.Group, Double>) {
+    val max = (groups.values.maxOrNull() ?: 1.0).coerceAtLeast(1.0)
+    TargetExercises.Group.entries.filter { (groups[it] ?: 0.0) > 0 }.forEach { g ->
+        val v = groups[g] ?: 0.0
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(g.label, style = NoopType.footnote, color = Palette.textSecondary, modifier = Modifier.width(84.dp))
+            Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Palette.hairlineStrong)) {
+                Box(Modifier.fillMaxWidth((v / max).toFloat()).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(Palette.accent))
+            }
+            Text(TargetLift.formatNumber(Math.round(v * 2) / 2.0), style = NoopType.footnote, color = Palette.textPrimary,
+                modifier = Modifier.width(44.dp).padding(start = Metrics.space8))
+        }
+    }
 }

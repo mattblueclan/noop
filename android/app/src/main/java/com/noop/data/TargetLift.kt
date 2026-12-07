@@ -118,6 +118,8 @@ data class TargetRoutineLine(
     val sets: Int = 3,
     val reps: Int? = 10,
     val weightKg: Double? = null,
+    /** Rest after each set, seconds; null = the default (TargetLiftPlus.defaultRest). */
+    val restSec: Int? = null,
 )
 
 /** The thin database layer for the lifting logger. Every call is a short transaction-free write or read. */
@@ -147,7 +149,7 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
 
     suspend fun routineLines(programId: String): List<TargetRoutineLine> =
         dao.programItems(programId).map {
-            TargetRoutineLine(it.exercise, it.targetSets ?: 3, it.targetRepsLow, it.targetWeightKg)
+            TargetRoutineLine(it.exercise, it.targetSets ?: 3, it.targetRepsLow, it.targetWeightKg, it.restSec)
         }
 
     /** Create or replace a routine and its lines; returns its id. */
@@ -167,7 +169,7 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
                 LiftProgramItemRow(
                     id = TargetLift.newId(), deviceId = deviceId, programId = pid, ord = i,
                     exercise = l.exercise.trim(), targetSets = l.sets.coerceIn(1, 20),
-                    targetRepsLow = l.reps, targetRepsHigh = l.reps, targetWeightKg = l.weightKg,
+                    targetRepsLow = l.reps, targetRepsHigh = l.reps, targetWeightKg = l.weightKg, restSec = l.restSec,
                 )
             }
         )
@@ -244,6 +246,16 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
         dao.lastSetsFor(deviceId, exercise, excludeSessionId)
     suspend fun recentSessions(deviceId: String, limit: Int = 30) = dao.recentSessions(deviceId, limit)
     suspend fun history(deviceId: String, exercise: String) = dao.historyFor(deviceId, exercise)
+    suspend fun setRoutineRest(programId: String, exercise: String, sec: Int?) = dao.setRoutineRest(programId, exercise, sec)
+    suspend fun sessionsBetween(deviceId: String, from: Long, to: Long) = dao.sessionsBetween(deviceId, from, to)
+    suspend fun setsForSessions(ids: List<String>) = if (ids.isEmpty()) emptyList() else dao.setsForSessions(ids)
+    suspend fun insertSession(row: LiftSessionRow) = dao.insertSession(row)
+
+    /** Replace every set of [sessionId] with [sets] (editing a past session). */
+    suspend fun replaceSets(sessionId: String, sets: List<LiftSetEntity>) {
+        dao.deleteSetsForSession(sessionId)
+        sets.forEach { dao.upsertSet(it) }
+    }
 
     /** The lifting session paired with a workout (same deviceId and start second), if any. */
     suspend fun sessionForWorkout(deviceId: String, startTs: Long): LiftSessionRow? =

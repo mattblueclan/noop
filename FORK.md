@@ -278,8 +278,32 @@ with the normal Weightlifting workout, so Strain is unchanged.
   for weekly sets-per-muscle in Phase 2.
 - **DAO:** new queries in `TargetLiftDao.kt` (fork file).
 - **Tests:** `android/app/src/test/java/com/noop/data/TargetExercisesTest.kt`.
-- **Next:** Phase 2 (rest timer, set types, PRs, supersets, plate calculator, finish summary, charts, edit and back-log
-  sessions), then Phase 3 (session RPE, Muscular load, an optional lifting share of Strain). Plan agreed with Matt
+**Phase 2 (built 2026-12-07).** Logic in `data/TargetLiftPlus.kt` (tested by `TargetLiftPlusTest`), screens in
+`ui/TargetLiftSession.kt`, `ui/TargetLiftLog.kt` and `ui/TargetLiftHistory.kt`. Still no upstream schema change:
+- **Rest timer:** starts after each logged set (default 90 s, pref `target.restSec`; per exercise in the routine's
+  `liftProgramItem.restSec`, set from the exercise menu → Rest time…). Bottom bar with −15 / +15 / Skip. When it
+  ends the strap buzzes (only if Settings' **Workout** haptic toggle is on) and the phone vibrates. The rest actually
+  taken is saved on the set (`liftSet.restSec`).
+- **Previous column and progression:** each row shows last time's set; when every working set last time reached the
+  routine's target reps at one weight, the card suggests +5 lb (or +2.5 kg) and new sets use it.
+- **Set types and RPE:** tap the set number: Warm-up (upstream's `isWarmup`), Drop set / To failure (written as
+  that phrase in the set's `note`), and RPE 6–10. Warm-ups don't count toward volume, records or muscle counts.
+- **Personal records:** heaviest weight, best estimated 1-rep max, best weight × reps. A banner appears when a set
+  beats one; an exercise's first session sets the baseline without PRs. Shown on the exercise history screen too.
+- **Supersets:** exercise menu → Superset with next (routine editor and live session). Groups live in the pref
+  `target.supersets` (keyed `p:<routine id>` / `s:<session id>`); a group only counts while its exercises are
+  next to each other. The rest timer waits until the last exercise of the group.
+- **Plate calculator** (exercise menu): plates per side for the set's weight, 45 lb / 20 kg bar by default.
+- **Finish summary:** after Finish: time, sets, volume, PRs, average HR, strain, sets per muscle group.
+- **History:** Lift Log shows **This week** (sessions, working sets, volume, sets per muscle group: main muscle 1,
+  each other group ½) and a **month calendar** (tap a day to open its session). An exercise's history shows a best
+  est. 1-rep max chart and its records.
+- **Edit and back-log:** a session's pencil opens an editor for weights, reps, types, sets and exercises (saved by
+  replacing that session's sets). Lift Log → **Log past workout** takes date, start time, length and an optional
+  routine to prefill; it also saves a manual Weightlifting workout (`vm.saveManualWorkout`), so it appears in
+  Workouts and is scored from the strap's heart rate for that window if the strap was worn.
+- **Not checked on the phone yet** (it was locked when Phase 2 was installed).
+- **Next:** Phase 3 (session RPE, Muscular load, an optional lifting share of Strain). Plan agreed with Matt
   2026-12-07.
 
 The original plan:
@@ -305,7 +329,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`
