@@ -57,6 +57,34 @@ interface TargetLiftDao {
     @Query("UPDATE liftExercise SET lastUsedTs = :ts WHERE deviceId = :deviceId AND name = :name")
     suspend fun touchExercise(deviceId: String, name: String, ts: Long)
 
+    @Query("SELECT * FROM liftExercise WHERE deviceId = :deviceId AND name = :name COLLATE NOCASE LIMIT 1")
+    suspend fun exerciseNamed(deviceId: String, name: String): LiftExerciseRow?
+
+    @Query("UPDATE liftExercise SET name = :name, primaryMuscle = :primary, secondaryMuscles = :secondary WHERE id = :id")
+    suspend fun updateExercise(id: String, name: String, primary: String?, secondary: String?)
+
+    @Query("DELETE FROM liftExercise WHERE id = :id")
+    suspend fun deleteExercise(id: String)
+
+    /** Rename an exercise in every logged set (history follows the new name). */
+    @Query("UPDATE liftSet SET exercise = :newName WHERE deviceId = :deviceId AND exercise = :oldName COLLATE NOCASE")
+    suspend fun renameInSets(deviceId: String, oldName: String, newName: String)
+
+    /** Rename an exercise in every routine line. */
+    @Query("UPDATE liftProgramItem SET exercise = :newName WHERE deviceId = :deviceId AND exercise = :oldName COLLATE NOCASE")
+    suspend fun renameInRoutines(deviceId: String, oldName: String, newName: String)
+
+    @Query("SELECT exercise AS name, COUNT(*) AS count FROM liftSet WHERE deviceId = :deviceId GROUP BY exercise COLLATE NOCASE")
+    suspend fun setCounts(deviceId: String): List<TargetNameCount>
+
+    @Query(
+        """
+        SELECT DISTINCT p.name FROM liftProgramItem i JOIN liftProgram p ON p.id = i.programId
+        WHERE i.deviceId = :deviceId AND p.archived = 0 AND i.exercise = :name COLLATE NOCASE ORDER BY p.name
+        """
+    )
+    suspend fun routinesUsing(deviceId: String, name: String): List<String>
+
     // MARK: - Sessions
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

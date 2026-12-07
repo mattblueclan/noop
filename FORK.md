@@ -258,7 +258,31 @@ WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `
 Built in commit eb128f42 (first cut): routines with sets x reps x weight, a live session pre-filled from last time,
 and a Lift Log with session and per-exercise history, stored in upstream's Lift Log tables through a fork DAO
 (`data/TargetLift.kt`, `data/TargetLiftDao.kt`, `ui/TargetLiftLog.kt`, `ui/TargetLiftSession.kt`). Sessions pair
-with the normal Weightlifting workout, so Strain is unchanged. The original plan:
+with the normal Weightlifting workout, so Strain is unchanged.
+**Exercise library (Phase 1, 2026-12-07).** `data/TargetExercises.kt` and `ui/TargetExerciseLibrary.kt`:
+- **Starter library:** about 90 common lifts, tagged with muscles and equipment. Seeded once per install (pref
+  `target.exerciseLibrary.v1`). It includes every starter-routine exercise, so those gain muscles too; a deleted entry
+  never returns. Upstream ships no catalogue on purpose; this one is fork-only and fully editable.
+- **Lift Log → Exercises:** add, rename, re-tag (main muscle, also works, equipment) and delete.
+  - **Rename applies everywhere** (list, routines, logged sets), so history and PRs follow. Renaming onto an existing
+    name merges the two.
+  - **Delete** removes the exercise from the list only; logged sets and routines keep the name.
+- **Equipment** is a pref (`target.exerciseEquipment`, exercise id → token), because `liftExercise` has no column for it
+  and the fork avoids upstream schema changes. It is not in `.noopbak`; without it, equipment is guessed from the name.
+- **Picker** (Add exercise / Swap): full screen, with search (every word must match), muscle-group and equipment chips,
+  Recent then A–Z, a pencil to edit, and "Create "…"" for a new name.
+- **Routine editor and live session:** tap an exercise name for "Swap for another exercise" (a different lift with its
+  own history, e.g. incline instead of flat) or "Edit this exercise". In a session, Swap works only before any of that
+  exercise's sets is logged.
+- **Muscles on sets:** each logged set now snapshots the exercise's muscles (upstream's `LiftSetEntity` contract), ready
+  for weekly sets-per-muscle in Phase 2.
+- **DAO:** new queries in `TargetLiftDao.kt` (fork file).
+- **Tests:** `android/app/src/test/java/com/noop/data/TargetExercisesTest.kt`.
+- **Next:** Phase 2 (rest timer, set types, PRs, supersets, plate calculator, finish summary, charts, edit and back-log
+  sessions), then Phase 3 (session RPE, Muscular load, an optional lifting share of Strain). Plan agreed with Matt
+  2026-12-07.
+
+The original plan:
 
 Matt wants WHOOP-style strength tracking: saved routines ("Chest Day") with sets, reps and weight. Upstream already
 ships the database tables (`data/LiftEntities.kt`, no Android DAO or screens yet) and the full iPhone/Mac feature,
@@ -281,7 +305,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`

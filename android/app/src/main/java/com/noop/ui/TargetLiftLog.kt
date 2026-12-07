@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -63,6 +65,8 @@ import com.noop.data.LiftProgramRow
 import com.noop.data.LiftSessionRow
 import com.noop.data.LiftSetEntity
 import com.noop.data.TargetLift
+import com.noop.data.TargetExerciseStore
+import com.noop.data.TargetExercises
 import com.noop.data.TargetLiftStore
 import com.noop.data.TargetRoutineLine
 import kotlinx.coroutines.launch
@@ -215,7 +219,7 @@ private fun SelectRow(label: String, icon: androidx.compose.ui.graphics.vector.I
 // MARK: - Lift Log
 
 @Composable
-private fun FullScreen(title: String, onClose: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+internal fun FullScreen(title: String, onClose: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -259,6 +263,7 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
     var editing by remember { mutableStateOf<LiftProgramRow?>(null) }
     var creating by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<SessionSummary?>(null) }
+    var showExercises by remember { mutableStateOf(false) } // fork: exercise library
 
     LaunchedEffect(revision) {
         routines = runCatching { store.routines(vm.deviceId) }.getOrDefault(emptyList())
@@ -298,6 +303,17 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
                 }
             }
             item {
+                NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { showExercises = true }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Exercises", style = NoopType.body, color = Palette.textPrimary)
+                            Text("Add your own, rename, set muscles and equipment", style = NoopType.footnote, color = Palette.textSecondary)
+                        }
+                        Icon(Icons.Filled.Edit, contentDescription = "Manage exercises", tint = Palette.textSecondary)
+                    }
+                }
+            }
+            item {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Metrics.space8)) {
                     Text("Weights in", style = NoopType.subhead, color = Palette.textSecondary, modifier = Modifier.weight(1f))
                     listOf(true to "lb", false to "kg").forEach { (lb, label) ->
@@ -330,6 +346,7 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
         TargetRoutineEditorDialog(vm.deviceId, editing, onClose = { creating = false; editing = null; revision++ })
     }
     detail?.let { s -> SessionDetailDialog(vm.deviceId, s, pounds, onClose = { detail = null; revision++ }) }
+    if (showExercises) TargetExerciseLibraryDialog(vm.deviceId, onClose = { showExercises = false; revision++ })
 }
 
 private fun sessionLine(s: SessionSummary, pounds: Boolean): String {
@@ -452,6 +469,10 @@ fun TargetRoutineEditorDialog(deviceId: String, routine: LiftProgramRow?, onClos
     val lines = remember { mutableStateListOf<EditLine>() }
     var loaded by remember { mutableStateOf(routine == null) }
     var picking by remember { mutableStateOf(false) }
+    var swapping by remember { mutableStateOf<EditLine?>(null) }
+    var editingExercise by remember { mutableStateOf<Pair<TargetExercises.Item?, String>?>(null) }
+    var menuFor by remember { mutableStateOf<EditLine?>(null) }
+    val exerciseStore = remember { TargetExerciseStore(context) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(routine?.id) {
@@ -499,8 +520,34 @@ fun TargetRoutineEditorDialog(deviceId: String, routine: LiftProgramRow?, onClos
                 NoopCard(padding = Metrics.space12) {
                     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(l.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f),
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Box(Modifier.weight(1f)) {
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(Metrics.cornerSm)).clickable(onClickLabel = "Change ${l.exercise}") { menuFor = l },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(l.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f, fill = false),
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.width(Metrics.space4))
+                                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.textTertiary, modifier = Modifier.size(16.dp))
+                                }
+                                DropdownMenu(expanded = menuFor === l, onDismissRequest = { menuFor = null }, modifier = Modifier.background(Palette.surfaceRaised)) {
+                                    DropdownMenuItem(
+                                        text = { Text("Swap for another exercise", style = NoopType.body, color = Palette.textPrimary) },
+                                        onClick = { menuFor = null; swapping = l },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Edit this exercise (name, muscles)", style = NoopType.body, color = Palette.textPrimary) },
+                                        onClick = {
+                                            menuFor = null
+                                            scope.launch {
+                                                val item = runCatching { exerciseStore.items(deviceId) }.getOrDefault(emptyList())
+                                                    .firstOrNull { it.name.equals(l.exercise, ignoreCase = true) }
+                                                editingExercise = item to l.exercise
+                                            }
+                                        },
+                                    )
+                                }
+                            }
                             IconButton(onClick = { if (i > 0) { lines.removeAt(i); lines.add(i - 1, l) } }, enabled = i > 0) {
                                 Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up")
                             }
@@ -528,10 +575,23 @@ fun TargetRoutineEditorDialog(deviceId: String, routine: LiftProgramRow?, onClos
         }
     }
 
+    fun renameLines(old: String, new: String) = lines.forEach { if (it.exercise.equals(old, ignoreCase = true)) it.exercise = new }
     if (picking) {
-        ExercisePickerDialog(deviceId, lines.map { it.exercise }, onDismiss = { picking = false }) { picked ->
+        TargetExercisePicker(deviceId, lines.map { it.exercise }, onDismiss = { picking = false }, onRenamed = ::renameLines) { picked ->
             picking = false
             if (picked.isNotBlank()) lines.add(EditLine(picked, "3", "10", ""))
+        }
+    }
+    swapping?.let { line ->
+        TargetExercisePicker(deviceId, lines.map { it.exercise }, title = "Swap ${line.exercise}", onDismiss = { swapping = null }, onRenamed = ::renameLines) { picked ->
+            swapping = null
+            if (picked.isNotBlank()) line.exercise = picked
+        }
+    }
+    editingExercise?.let { (item, name) ->
+        TargetExerciseEditor(deviceId, item, initialName = name, onDismiss = { editingExercise = null }) { old, new ->
+            editingExercise = null
+            if (old != null && new != null) renameLines(old, new)
         }
     }
     if (confirmDelete && routine != null) {

@@ -26,11 +26,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.WorkoutSport
 import com.noop.data.LiftSessionRow
 import com.noop.data.LiftSetEntity
+import com.noop.data.TargetExerciseStore
+import com.noop.data.TargetExercises
 import com.noop.data.TargetLift
 import com.noop.data.TargetLiftStore
 import kotlinx.coroutines.delay
@@ -186,10 +191,13 @@ object TargetLiftController {
         val weightKg = TargetLift.parse(slot.weight)?.let { TargetLift.toKg(it, pounds) } ?: slot.hint.weightKg
         val reps = TargetLift.parse(slot.reps)?.toInt() ?: slot.hint.reps
         if (reps == null || reps <= 0) return@withLock false
+        // Muscles as the exercise is tagged now, snapshotted onto the set (upstream's LiftSetEntity contract).
+        val (primary, secondary) = runCatching { TargetExerciseStore(context.applicationContext).musclesFor(l.session.deviceId, line.exercise) }
+            .getOrDefault(null to null)
         val row = LiftSetEntity(
             id = TargetLift.newId(), deviceId = l.session.deviceId, sessionId = l.session.id,
-            ord = l.doneSets.size, exercise = line.exercise, setIndex = slot.setIndex,
-            weightKg = weightKg, reps = reps, endTs = nowS(),
+            ord = l.doneSets.size, exercise = line.exercise, primaryMuscle = primary, secondaryMuscles = secondary,
+            setIndex = slot.setIndex, weightKg = weightKg, reps = reps, endTs = nowS(),
         )
         store(context).saveSet(row)
         update(lineIdx) { ln -> ln.copy(slots = ln.slots.toMutableList().also { it[slotIdx] = slot.copy(done = row) }) }
@@ -231,6 +239,31 @@ object TargetLiftController {
         val ln = line(store, l.session.deviceId, l.session.id, clean, maxOf(1, line0Sets(l)), null, null)
         _live.value = l.copy(lines = l.lines + ln)
     }
+
+    /** An exercise was renamed in the library (its logged sets already were): follow it in the running session. */
+    fun renamed(oldName: String, newName: String) {
+        val l = _live.value ?: return
+        _live.value = l.copy(lines = l.lines.map { ln ->
+            if (!ln.exercise.equals(oldName, ignoreCase = true)) ln
+            else ln.copy(exercise = newName, slots = ln.slots.map { s -> s.copy(done = s.done?.copy(exercise = newName)) })
+        })
+    }
+
+    /** Swap a line for another exercise, keeping its number of sets. Only before any of its sets is logged. */
+    suspend fun swap(context: Context, lineIdx: Int, name: String): Boolean = lock.withLock {
+        val l = _live.value ?: return@withLock false
+        val old = l.lines.getOrNull(lineIdx) ?: return@withLock false
+        val clean = name.trim()
+        if (clean.isEmpty() || old.slots.any { it.done != null }) return@withLock false
+        if (l.lines.anyIndexed { i, ln -> i != lineIdx && ln.exercise.equals(clean, true) }) return@withLock false
+        val store = store(context)
+        store.rememberExercise(l.session.deviceId, clean, null)
+        val ln = line(store, l.session.deviceId, l.session.id, clean, old.slots.size, old.targetReps, null)
+        _live.value = l.copy(lines = l.lines.toMutableList().also { it[lineIdx] = ln })
+        true
+    }
+
+    private fun <T> List<T>.anyIndexed(p: (Int, T) -> Boolean): Boolean { forEachIndexed { i, v -> if (p(i, v)) return true }; return false }
 
     private fun line0Sets(l: Live) = l.lines.firstOrNull()?.slots?.size ?: 3
 
@@ -277,6 +310,9 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     var adding by remember { mutableStateOf(false) }
+    var swapping by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<Pair<TargetExercises.Item?, String>?>(null) }
+    var cannotSwap by remember { mutableStateOf(false) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var noReps by remember { mutableStateOf(false) }
@@ -336,6 +372,14 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                         },
                         onAddSet = { TargetLiftController.addSet(li) },
                         onRemoveSet = { TargetLiftController.removeSet(li) },
+                        onSwap = { if (line.slots.any { it.done != null }) cannotSwap = true else swapping = li },
+                        onEditExercise = {
+                            scope.launch {
+                                val item = runCatching { TargetExerciseStore(context).items(vm.deviceId) }.getOrDefault(emptyList())
+                                    .firstOrNull { it.name.equals(line.exercise, ignoreCase = true) }
+                                editing = item to line.exercise
+                            }
+                        },
                     )
                 }
                 item {
@@ -355,11 +399,31 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
     }
 
     if (adding) {
-        ExercisePickerDialog(
+        TargetExercisePicker(
             deviceId = vm.deviceId,
             exclude = session.lines.map { it.exercise },
             onDismiss = { adding = false },
             onPick = { name -> adding = false; scope.launch { TargetLiftController.addExercise(context, name) } },
+        )
+    }
+    swapping?.let { li ->
+        TargetExercisePicker(
+            deviceId = vm.deviceId,
+            exclude = session.lines.map { it.exercise },
+            title = "Swap ${session.lines.getOrNull(li)?.exercise ?: "exercise"}",
+            onDismiss = { swapping = null },
+            onPick = { name -> swapping = null; scope.launch { TargetLiftController.swap(context, li, name) } },
+        )
+    }
+    editing?.let { (item, name) ->
+        TargetExerciseEditor(vm.deviceId, item, initialName = name, onDismiss = { editing = null }) { _, _ -> editing = null }
+    }
+    if (cannotSwap) {
+        AlertDialog(
+            onDismissRequest = { cannotSwap = false },
+            title = { Text("Sets already logged") },
+            text = { Text("This exercise has logged sets, so it can't be swapped. Add the other exercise instead, or untick its sets first.") },
+            confirmButton = { Button(onClick = { cannotSwap = false }) { Text("OK") } },
         )
     }
     if (noReps) {
@@ -426,10 +490,32 @@ private fun ExerciseCard(
     onToggle: (Int) -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: () -> Unit,
+    onSwap: () -> Unit,
+    onEditExercise: () -> Unit,
 ) {
+    var menu by remember { mutableStateOf(false) }
     NoopCard(padding = Metrics.cardPadding) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-            Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary)
+            Box {
+                Row(
+                    Modifier.clip(RoundedCornerShape(Metrics.cornerSm)).clickable(onClickLabel = "Change ${line.exercise}") { menu = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(Metrics.space4))
+                    Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.textTertiary, modifier = Modifier.size(16.dp))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Palette.surfaceRaised)) {
+                    DropdownMenuItem(
+                        text = { Text("Swap for another exercise", style = NoopType.body, color = Palette.textPrimary) },
+                        onClick = { menu = false; onSwap() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Edit this exercise (name, muscles)", style = NoopType.body, color = Palette.textPrimary) },
+                        onClick = { menu = false; onEditExercise() },
+                    )
+                }
+            }
             val last = TargetLift.summary(line.lastTime, pounds)
             Text(
                 if (last.isEmpty()) "First time: numbers in grey are the routine's targets." else "Last time: $last",
@@ -515,44 +601,5 @@ internal fun NumberField(
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
         modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(Metrics.cornerSm),
-    )
-}
-
-/** Pick an exercise: type a new name, or tap one used before (most recent first). */
-@Composable
-internal fun ExercisePickerDialog(
-    deviceId: String,
-    exclude: List<String>,
-    onDismiss: () -> Unit,
-    onPick: (String) -> Unit,
-) {
-    val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
-    var known by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(deviceId) {
-        known = runCatching { TargetLiftStore.from(context).exerciseNames(deviceId) }.getOrDefault(emptyList())
-    }
-    val matches = known.filter { n -> exclude.none { it.equals(n, true) } && n.contains(query.trim(), ignoreCase = true) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add exercise") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
-                    label = { Text("Exercise name") }, modifier = Modifier.fillMaxWidth(),
-                )
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                    itemsIndexed(matches.take(50)) { _, name ->
-                        Text(name, style = NoopType.body, color = Palette.textPrimary,
-                            modifier = Modifier.fillMaxWidth().clickable { onPick(name) }.padding(vertical = Metrics.space10))
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onPick(query.trim()) }, enabled = query.isNotBlank()) { Text("Add") }
-        },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
