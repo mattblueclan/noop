@@ -71,6 +71,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.WorkoutSport
 import com.noop.data.LiftMuscle
+import com.noop.data.TargetLiftLoad
 import com.noop.data.LiftSessionRow
 import com.noop.data.LiftSetEntity
 import com.noop.data.TargetExerciseStore
@@ -147,7 +148,12 @@ object TargetLiftController {
         val avgHr: Int?,
         val strain: Double?,
         val exercises: List<Pair<String, String>>,
-    )
+        val sessionId: String = "",
+        val sessionRpe: Double? = null,
+    ) {
+        /** Phase 3: RPE × minutes, once the session is rated. */
+        val muscularLoad: Double? get() = TargetLiftLoad.muscularLoad(sessionRpe, durationSec)
+    }
 
     private val _live = MutableStateFlow<Live?>(null)
     val live: StateFlow<Live?> = _live.asStateFlow()
@@ -482,6 +488,7 @@ object TargetLiftController {
                 val done = ln.slots.mapNotNull { it.done }
                 if (done.isEmpty()) null else ln.exercise to TargetLift.summary(done, pounds)
             },
+            sessionId = l.session.id,
         )
         store(context).finishSession(l.session.id)
         skipRest()
@@ -490,6 +497,13 @@ object TargetLiftController {
     }
 
     fun dismissSummary() { _summary.value = null }
+
+    /** Rate the finished session (Borg CR-10); null clears it. Saved straight away. */
+    fun rateSession(context: Context, rpe: Double?) {
+        val s = _summary.value ?: return
+        _summary.value = s.copy(sessionRpe = rpe)
+        scope.launch { runCatching { store(context).setSessionRpe(s.sessionId, rpe) } }
+    }
 
     /** Throw the session away: its sets and the workout. */
     suspend fun discard(context: Context, vm: AppViewModel) = lock.withLock {
@@ -555,7 +569,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
     if (session == null) {
         val s = summary
         if (s != null) {
-            TargetLiftSummaryScreen(s, pounds, effortScale) { TargetLiftController.dismissSummary(); onClose() }
+            TargetLiftSummaryScreen(s, pounds, effortScale, onRate = { TargetLiftController.rateSession(context, it) }) { TargetLiftController.dismissSummary(); onClose() }
         } else {
             LaunchedEffect(Unit) { onClose() }
         }
@@ -1055,7 +1069,7 @@ private fun RestPickerDialog(exercise: String, current: Int, onDismiss: () -> Un
 
 /** Shown when a session ends: time, sets, volume, records, muscles worked, heart rate and strain. */
 @Composable
-private fun TargetLiftSummaryScreen(s: TargetLiftController.Summary, pounds: Boolean, effortScale: EffortScale, onDone: () -> Unit) {
+private fun TargetLiftSummaryScreen(s: TargetLiftController.Summary, pounds: Boolean, effortScale: EffortScale, onRate: (Double?) -> Unit, onDone: () -> Unit) {
     val unit = if (pounds) "lb" else "kg"
     Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -1075,6 +1089,16 @@ private fun TargetLiftSummaryScreen(s: TargetLiftController.Summary, pounds: Boo
                             LiveFigure("Volume ($unit)", s.volumeKg?.let { TargetLift.formatNumber(Math.round(TargetLift.toDisplay(it, pounds)).toDouble()) } ?: "–")
                             LiveFigure("Strain", s.strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: "–")
                             LiveFigure("Avg HR", s.avgHr?.toString() ?: "–")
+                        }
+                    }
+                }
+                item {
+                    NoopCard(padding = Metrics.cardPadding) {
+                        TargetSessionRpePicker(s.sessionRpe, onRate)
+                        s.muscularLoad?.let { load ->
+                            Spacer(Modifier.height(Metrics.space8))
+                            Text("Muscular load ${TargetLiftLoad.formatLoad(load)} (RPE ${TargetLift.formatNumber(s.sessionRpe!!)} × ${s.durationSec / 60} min)",
+                                style = NoopType.subhead, color = Palette.textPrimary)
                         }
                     }
                 }
@@ -1116,6 +1140,34 @@ private fun TargetLiftSummaryScreen(s: TargetLiftController.Summary, pounds: Boo
                 }
             }
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(Metrics.space16)) { Text("Done") }
+        }
+    }
+}
+
+/**
+ * "How hard was the whole session?" 1–10 (Borg CR-10), as a 2 × 5 grid with the chosen rating's words.
+ * Tapping the chosen number again clears it.
+ */
+@Composable
+internal fun TargetSessionRpePicker(rpe: Double?, onRate: (Double?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("How hard was it?", style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+            Text(rpe?.let { "${it.toInt()} · ${TargetLiftLoad.rpeLabel(it.toInt())}" } ?: "Session RPE",
+                style = NoopType.subhead, color = if (rpe != null) Palette.accent else Palette.textSecondary)
+        }
+        (1..10).chunked(5).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+                row.forEach { n ->
+                    val on = rpe?.toInt() == n
+                    Box(
+                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(Metrics.cornerSm))
+                            .background(if (on) Palette.accent else Palette.surfaceRaised)
+                            .clickable { onRate(if (on) null else n.toDouble()) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("$n", style = NoopType.bodyNumber, color = if (on) Palette.surfaceBase else Palette.textPrimary) }
+                }
+            }
         }
     }
 }

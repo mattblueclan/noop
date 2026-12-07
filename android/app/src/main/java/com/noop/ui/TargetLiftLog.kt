@@ -328,6 +328,7 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
                 }
             }
             item { TargetLiftWeekCard(vm.deviceId, revision, pounds) }
+            item { TargetLiftStrainCard() }
             item {
                 TargetLiftCalendar(vm.deviceId, revision) { row ->
                     detail = sessions.firstOrNull { it.session.id == row.id }
@@ -385,7 +386,9 @@ private fun sessionLine(s: SessionSummary, pounds: Boolean): String {
             else -> ", same as recent"
         }
     } ?: ""
-    return listOfNotNull("$n sets", vol?.let { "volume $it$vs" }).joinToString(" · ")
+    val load = com.noop.data.TargetLiftLoad.muscularLoad(s.session)?.let { "load ${com.noop.data.TargetLiftLoad.formatLoad(it)}" }
+    val rpe = s.session.sessionRpe?.let { "RPE ${TargetLift.formatNumber(it)}" }
+    return listOfNotNull("$n sets", vol?.let { "volume $it$vs" }, rpe, load).joinToString(" · ")
 }
 
 private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())

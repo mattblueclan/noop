@@ -250,6 +250,7 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
     suspend fun sessionsBetween(deviceId: String, from: Long, to: Long) = dao.sessionsBetween(deviceId, from, to)
     suspend fun setsForSessions(ids: List<String>) = if (ids.isEmpty()) emptyList() else dao.setsForSessions(ids)
     suspend fun insertSession(row: LiftSessionRow) = dao.insertSession(row)
+    suspend fun setSessionRpe(id: String, rpe: Double?) = dao.setSessionRpe(id, rpe)
 
     /** Replace every set of [sessionId] with [sets] (editing a past session). */
     suspend fun replaceSets(sessionId: String, sets: List<LiftSetEntity>) {

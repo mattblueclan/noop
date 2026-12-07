@@ -1062,10 +1062,12 @@ fun TodayScreen(
     // badge show what the hero ring shows. Both used to read `displayMetric.strain` straight off the daily
     // row, which only refreshes when the heavy daily pass runs — so an active morning read 2.3 on the ring
     // and 0.5 in the other two. The ring resolves the same way from the same rule (see ScoreHeroRow).
-    val effortForDay = StrainScorer.effectiveEffort(
+    val targetHeartEffort = StrainScorer.effectiveEffort( // fork: heart-only, before lifting (Phase 3)
         live = if (selectedDayOffset == 0) liveTodayStrain else null,
         stored = displayMetric?.strain,
     )
+    val targetDayLift = rememberTargetDayLift(viewModel, selectedDay, profileStore.sex) // fork
+    val effortForDay = targetDayLift?.let { com.noop.data.TargetLiftLoad.combined(targetHeartEffort, it.extraTrimp, it.denominator) } ?: targetHeartEffort // fork
 
     // Recovery cold-start: recovery is null until the HRV baseline crosses the seed gate
     // (Baselines.minNightsSeed valid nights). Show honest "calibrating, N of 4 nights" progress
@@ -1719,9 +1721,9 @@ fun TodayScreen(
                                     recoveryCalibration = recoveryCalibration,
                                     lastScoredCharge = lastScoredCharge,
                                     effortScale = effortScale,
-                                    liveTodayStrain = if (selectedDayOffset == 0) liveTodayStrain else null,
+                                    liveTodayStrain = if (targetDayLift != null) effortForDay else if (selectedDayOffset == 0) liveTodayStrain else null, // fork: lifting in Strain
                                     heroSourceLabel = if (TARGET_HIDE_HERO_SOURCE) null else heroSourceLabel, // fork
-                                    targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSources, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay) else emptyMap(), // fork
+                                    targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSources, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay).let { m -> if (targetDayLift != null) m + ("strain" to (targetLiftCaption(m["strain"], targetHeartEffort, effortForDay, effortScale) ?: "")) else m } else emptyMap(), // fork
                                     onScoreInfo = openGuide,
                                     onChargeTap = { showChargeBreakdown = true },
                                     // #1164: today's Rest is provisional while the strap has banked records

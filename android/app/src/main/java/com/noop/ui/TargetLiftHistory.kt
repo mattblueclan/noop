@@ -59,6 +59,7 @@ import com.noop.data.LiftSetEntity
 import com.noop.data.TargetExerciseStore
 import com.noop.data.TargetExercises
 import com.noop.data.TargetLift
+import com.noop.data.TargetLiftLoad
 import com.noop.data.TargetLiftPlus
 import com.noop.data.TargetLiftPlus.SetType
 import com.noop.data.TargetLiftStore
@@ -89,6 +90,7 @@ private fun dayOf(ts: Long) = Instant.ofEpochSecond(ts).atZone(zone).toLocalDate
 fun TargetLiftWeekCard(deviceId: String, revision: Int, pounds: Boolean) {
     val context = LocalContext.current
     var sessions by remember { mutableStateOf(0) }
+    var load by remember { mutableStateOf<Double?>(null) }
     var sets by remember { mutableStateOf<List<LiftSetEntity>>(emptyList()) }
     var groups by remember { mutableStateOf<Map<TargetExercises.Group, Double>>(emptyMap()) }
     LaunchedEffect(deviceId, revision) {
@@ -99,6 +101,7 @@ fun TargetLiftWeekCard(deviceId: String, revision: Int, pounds: Boolean) {
             val all = store.setsForSessions(list.map { it.id })
             val items = TargetExerciseStore(context).items(deviceId).associateBy { it.name.lowercase() }
             sessions = list.size
+            load = list.mapNotNull { TargetLiftLoad.muscularLoad(it) }.takeIf { it.isNotEmpty() }?.sum()
             sets = all
             groups = TargetLiftPlus.groupSets(all) { n -> items[n.lowercase()]?.let { it.primary to it.secondary } ?: (null to emptyList<LiftMuscle>()) }
         }
@@ -113,6 +116,7 @@ fun TargetLiftWeekCard(deviceId: String, revision: Int, pounds: Boolean) {
                 listOfNotNull("$sessions session${if (sessions == 1) "" else "s"}", "$working sets", vol?.let { "volume $it" }).joinToString(" · "),
                 style = NoopType.subhead, color = Palette.textSecondary,
             )
+            load?.let { Text("Muscular load ${TargetLiftLoad.formatLoad(it)} (rated sessions, RPE × minutes)", style = NoopType.footnote, color = Palette.textSecondary) }
             if (groups.isNotEmpty()) {
                 Text("Sets by muscle group (main muscle 1, also-works ½)", style = NoopType.caption, color = Palette.textTertiary)
                 MuscleBars(groups)
@@ -281,6 +285,7 @@ fun TargetLiftSessionEditor(vm: AppViewModel, session: LiftSessionRow?, onClose:
     var adding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var typeMenu by remember { mutableStateOf<EditSet?>(null) }
+    var sessionRpe by remember { mutableStateOf(session?.sessionRpe) }
 
     fun fmt(kg: Double?) = kg?.let { TargetLift.formatWeight(it, pounds) } ?: ""
 
@@ -326,7 +331,7 @@ fun TargetLiftSessionEditor(vm: AppViewModel, session: LiftSessionRow?, onClose:
                     WorkoutRow(deviceId = vm.deviceId, startTs = start, endTs = start + dur * 60, sport = TargetLift.SPORT,
                         source = "manual", durationS = dur * 60.0)
                 )
-                LiftSessionRow(TargetLift.newId(), vm.deviceId, start, start + dur * 60, TargetLift.SPORT, routine?.id, routine?.name)
+                LiftSessionRow(TargetLift.newId(), vm.deviceId, start, start + dur * 60, TargetLift.SPORT, routine?.id, routine?.name, sessionRpe = sessionRpe)
                     .also { store.insertSession(it) }
             }
             var ord = 0
@@ -346,6 +351,7 @@ fun TargetLiftSessionEditor(vm: AppViewModel, session: LiftSessionRow?, onClose:
                 }
             }
             store.replaceSets(target.id, rows)
+            if (session != null && session.sessionRpe != sessionRpe) store.setSessionRpe(session.id, sessionRpe)
             exercises.forEach { store.rememberExercise(target.deviceId, it.name, target.startTs) }
             onClose(true)
         }
@@ -388,6 +394,7 @@ fun TargetLiftSessionEditor(vm: AppViewModel, session: LiftSessionRow?, onClose:
                     }
                 }
             }
+            item { NoopCard(padding = Metrics.cardPadding) { TargetSessionRpePicker(sessionRpe) { sessionRpe = it } } }
             itemsIndexed(exercises, key = { _, e -> System.identityHashCode(e) }) { ei, e ->
                 NoopCard(padding = Metrics.cardPadding) {
                     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {

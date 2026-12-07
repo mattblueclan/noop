@@ -105,6 +105,9 @@ interface TargetLiftDao {
     @Query("UPDATE liftSession SET endTs = :endTs WHERE id = :id")
     suspend fun endSession(id: String, endTs: Long)
 
+    @Query("UPDATE liftSession SET sessionRpe = :rpe WHERE id = :id")
+    suspend fun setSessionRpe(id: String, rpe: Double?)
+
     @Query("SELECT * FROM liftSession WHERE deviceId = :deviceId AND endTs IS NOT NULL ORDER BY startTs DESC LIMIT :limit")
     suspend fun recentSessions(deviceId: String, limit: Int): List<LiftSessionRow>
 

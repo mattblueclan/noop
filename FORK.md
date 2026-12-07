@@ -304,8 +304,19 @@ with the normal Weightlifting workout, so Strain is unchanged.
   Workouts and is scored from the strap's heart rate for that window if the strap was worn.
 - **Checked on the phone 2026-12-07:** the week card, calendar and the Log past workout form (nothing saved). The live
   session's rest timer, PR banner, supersets and finish summary, and the session editor, wait for a real workout.
-- **Next:** Phase 3 (session RPE, Muscular load, an optional lifting share of Strain). Plan agreed with Matt
-  2026-12-07.
+**Phase 3 (built 2026-12-07).** `data/TargetLiftLoad.kt` (tested by `TargetLiftLoadTest`), `ui/TargetLiftStrain.kt`:
+- **Session RPE:** "How hard was it?" 1–10 (Borg CR-10 words) on the finish screen and in the session editor / Log past
+  workout, saved to upstream's `liftSession.sessionRpe`.
+- **Muscular load** = RPE × minutes (upstream's Foster session load, `LiftMetrics.sessionLoad`). Shown on the finish
+  screen, in each session's line in Lift Log, and as a weekly total on This week.
+- **Count lifting in Strain** (Lift Log card, pref `target.liftInStrain`, **off by default**). A rated session counts as
+  minutes × RPE ÷ 2 of Edwards TRIMP (RPE ÷ 2 read as Edwards' 1–5 zone weight, so 60 min at RPE 8 = 60 min in zone 4).
+  Only the part beyond the paired workout's own heart TRIMP is added, then the day is re-mapped through upstream's log
+  map on the user's Strain method. Today only: `effortForDay` in `TodayScreen.kt` (heart-only value kept as
+  `targetHeartEffort`), the hero ring (via its `liveTodayStrain` argument) and its caption ("WHOOP +2.3 lifting").
+  Stored day rows, workout strain, Trends, the Health Connect write-back and exports stay heart-rate only. Upstream
+  deliberately keeps Strain heart-only (`LiftMetrics.kt`); this is a labelled estimate Matt opted into.
+- Today edits: three `// fork` lines in `TodayScreen.kt`.
 
 The original plan:
 
@@ -330,7 +341,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`
