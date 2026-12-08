@@ -76,7 +76,7 @@ import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-/**
+/*
  * Fork: lifting history (Phase 2): the week at a glance, a month calendar of sessions, an estimated
  * 1-rep-max chart per exercise, and the editor for fixing a past session or logging one after the fact.
  */
