@@ -172,6 +172,14 @@ Connect), WHOOP for activity.
   `target.sportRenames`); Claude set the layout keys with `run-as` while the app was force-stopped.
 - **Tests:** `android/app/src/test/java/com/noop/ui/TargetForkTest.kt` covers the rename rules, the extra
   activities and the one-tap suggestions.
+- **Activity vs Workout wording (2026-12-08):** Matt's rule: "Workout" = lifting, everything else (sauna, racquetball,
+  a run) = "Activity". `ui/TargetWords.kt` (`WORKOUT_SPORTS`: Strength, Weightlifting, Powerlifting, Bodybuilding,
+  Calisthenics, CrossFit) swaps workout → activity in the live screen's Recording label, End and Delete dialogs, the
+  Live tab's End button and Today's "Return to …" card (`// fork` wraps in `LiveWorkoutScreen.kt`, `LiveScreen.kt`,
+  `TodayScreen.kt`, and a `sport` parameter on `EndWorkoutConfirmationDialog` passed from `LiveScreen.kt` and
+  `WorkoutStart.kt`). English only; the Workouts tab and history keep upstream's names. Tested by `TargetWordsTest`.
+  Note `QuickStartKind.WORKOUT_NAMES` (running, cycling, yoga…) still decides which sports the old Start Workout
+  picker's "Other workout types…" lists.
 
 ## Today tiles and Start Workout (2026-12-06)
 
@@ -319,6 +327,13 @@ with the normal Weightlifting workout, so Strain is unchanged.
 - Today edits: three `// fork` lines in `TodayScreen.kt`.
 - Checked on the phone 2026-12-07: the switch card (placed under Weights in) and the rating grid (nothing saved). The
   finish screen and the Today caption wait for a real rated session with the switch on.
+- **Matt's first real session (Chest, 2026-12-08) worked.** Since then a live exercise card folds to one line (tick,
+  name, "3 sets · …") once every set is checked off; a tap opens it again, and finishing its last set folds it back
+  (`ExerciseCard` in `TargetLiftSession.kt`).
+- **No per-set Start/Stop timer, on purpose.** Strain is heart rate over the whole session window, so set timing
+  doesn't change it; Foster's session load (Muscular load, and the optional lifting share of Strain) is validated on
+  the WHOLE session's minutes, rests included. WHOOP times sets for its accelerometer-based Muscular Load, which
+  Target doesn't have. Each logged set already keeps its completion time and the rest actually taken.
 
 The original plan:
 
@@ -381,9 +396,14 @@ so the plan is to port that design to Android. Plan, phases and open questions:
 - **Cloud:** the `Testing build (fork)` workflow (`fork-testing-build.yml`, manual run) builds every platform
   and publishes a rolling `testing-latest` prerelease on the fork's Releases page. The APK can be downloaded on
   the phone from there. Start it with `gh workflow run "Testing build (fork)" -R mattblueclan/noop --ref main`.
-- **Workflows disabled on the fork** (a GitHub setting, not in git): `Prune stale branches` (it deletes branches
-  on a schedule) and `Parity Governance CI` (it requires every change to land in both Swift and Kotlin, which
-  our Android-only changes won't). Turn them back on with `gh workflow enable`.
+- **Workflows on the fork** (GitHub settings, not in git). GitHub switched all workflows off on the fork; Matt
+  re-enabled them on 2026-12-08 (Actions tab → "I understand my workflows"), after which a dispatch stopped failing with
+  "Actions has been disabled for this repository". **On:** Android CI (build + tests on Linux for every `android/**` push),
+  Source Hygiene, Release build (fork), Testing build (fork). **Off:** `Prune stale branches` (deletes branches on a
+  schedule), `Parity Governance CI` (requires every change in both Swift and Kotlin), and, since 2026-12-08, Tools
+  Python CI (asserts on upstream's own Today/translation source), i18n Coverage (requires every new phrase in every
+  language; Target's text is English-only), Swift Packages CI, App build (macOS + iOS) and Tools Python CI (Windows)
+  (Swift/Mac/iOS code we never change; upstream tests it). Turn any back on with `gh workflow enable`.
 - **GitHub CLI:** installed at `C:\Program Files\GitHub CLI\gh.exe`, signed in as `mattblueclan` with the
   `workflow` scope. On another device, install it with `winget install GitHub.cli` and have Matt run
   `gh auth login` himself.
@@ -413,6 +433,10 @@ so the plan is to port that design to Android. Plan, phases and open questions:
       pushes a version-bump commit to main, so pull afterwards. A
       fork patch bump (12.1.1) can collide with upstream's next version, so after an upstream merge keep the higher
       versionName. The Swift `UpdateChecker.swift` and the About screen's "Project home" link still point at ryanbr.
+- [x] **First release v12.1.1 published 2026-12-08** (run 48111988542). Android succeeded; both APKs attached;
+      `Target-android-v12.1.1.apk` checked: `com.mattblueclan.target.debug`, versionCode 559, signed with the fork key.
+      The macOS job was cancelled (irrelevant here). The workflow's version-bump commit used to be signed as upstream's
+      maintainer (hard-coded `git config`); since 2026-12-08 it uses `github-actions[bot]` (`// fork` in `fork-release.yml`).
 - [x] Renamed to "Target" with app ID `com.mattblueclan.target` (2026-12-05). It's a separate app from the old
       `com.noop.whoop.debug` install, so Matt re-imports the WHOOP zip and re-pairs the strap in Target.
 - [x] Target launcher icon (B2), in-app rename to Target, and the Blue Clan colour theme (2026-12-05).

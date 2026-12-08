@@ -310,6 +310,7 @@ fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
                 vm.endWorkout()
             },
             onDismiss = { confirmingEnd = false },
+            sport = activeWorkout?.sport?.name, // fork
         )
     }
 }

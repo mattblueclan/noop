@@ -2193,7 +2193,7 @@ private fun WorkoutInProgressCard(
             .liquidPress(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onReturn)
             .semantics(mergeDescendants = true) {
-                contentDescription = uiString(R.string.l10n_today_screen_workout_in_progress_sportlabel_elapsed_return_95ce4bda, sportLabel, elapsed, pausedSuffix)
+                contentDescription = TargetWords.forSport(uiString(R.string.l10n_today_screen_workout_in_progress_sportlabel_elapsed_return_95ce4bda, sportLabel, elapsed, pausedSuffix), sportLabel) // fork
             },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
@@ -2244,7 +2244,7 @@ private fun WorkoutInProgressCard(
                         containerColor = Palette.accent, contentColor = Palette.surfaceBase,
                     ),
                 ) {
-                    Text(uiString(R.string.l10n_today_screen_return_to_workout_30dc5509), style = NoopType.captionNumber)
+                    Text(TargetWords.forSport(uiString(R.string.l10n_today_screen_return_to_workout_30dc5509), sportLabel), style = NoopType.captionNumber) // fork
                     Spacer(Modifier.width(Metrics.space6))
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,

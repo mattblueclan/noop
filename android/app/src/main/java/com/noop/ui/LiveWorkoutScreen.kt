@@ -151,7 +151,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Palette.metricRose))
                     Overline(
                         if (w.pausedAtMs != null) uiString(R.string.workout_action_paused)
-                        else uiString(R.string.workout_action_recording),
+                        else TargetWords.forSport(uiString(R.string.workout_action_recording), w.sport.name), // fork
                         color = Palette.metricRose,
                     )
                 }
@@ -242,7 +242,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
             containerColor = Palette.surfaceOverlay,
             title = {
                 Text(
-                    uiString(R.string.l10n_live_workout_screen_end_this_workout_4869c76a),
+                    TargetWords.forSport(uiString(R.string.l10n_live_workout_screen_end_this_workout_4869c76a), w.sport.name), // fork
                     style = NoopType.title2, color = Palette.textPrimary,
                 )
             },
@@ -255,7 +255,7 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = { showEndConfirm = false; vm.endWorkout(); onClose() }) {
                     Text(
-                        uiString(R.string.l10n_live_workout_screen_end_workout_3e8d6238),
+                        TargetWords.forSport(uiString(R.string.l10n_live_workout_screen_end_workout_3e8d6238), w.sport.name), // fork
                         style = NoopType.body, color = Palette.statusCritical,
                     )
                 }
@@ -275,8 +275,8 @@ fun LiveWorkoutScreen(vm: AppViewModel, onClose: () -> Unit) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             containerColor = Palette.surfaceOverlay,
-            title = { Text(uiString(R.string.workout_delete_title), style = NoopType.title2, color = Palette.textPrimary) },
-            text = { Text(uiString(R.string.workout_delete_message), style = NoopType.subhead, color = Palette.textSecondary) },
+            title = { Text(TargetWords.forSport(uiString(R.string.workout_delete_title), w.sport.name), style = NoopType.title2, color = Palette.textPrimary) },
+            text = { Text(TargetWords.forSport(uiString(R.string.workout_delete_message), w.sport.name), style = NoopType.subhead, color = Palette.textSecondary) }, // fork
             confirmButton = {
                 TextButton(onClick = { showDeleteConfirm = false; vm.discardWorkout(); onClose() }) {
                     Text(uiString(R.string.workout_action_delete), style = NoopType.body, color = Palette.statusCritical)

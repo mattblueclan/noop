@@ -16,13 +16,14 @@ import com.noop.R
 internal fun EndWorkoutConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    sport: String? = null, // fork: says "activity" for a non-lifting session (TargetWords)
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.surfaceOverlay,
         title = {
             Text(
-                uiString(R.string.l10n_live_workout_screen_end_this_workout_4869c76a),
+                TargetWords.forSport(uiString(R.string.l10n_live_workout_screen_end_this_workout_4869c76a), sport),
                 style = NoopType.title2,
                 color = Palette.textPrimary,
             )
@@ -37,7 +38,7 @@ internal fun EndWorkoutConfirmationDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(
-                    uiString(R.string.l10n_live_workout_screen_end_workout_3e8d6238),
+                    TargetWords.forSport(uiString(R.string.l10n_live_workout_screen_end_workout_3e8d6238), sport),
                     style = NoopType.body,
                     color = Palette.statusCritical,
                 )

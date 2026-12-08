@@ -451,7 +451,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Palette.statusCritical, contentColor = Palette.surfaceBase,
                             ),
-                        ) { Text(uiString(R.string.l10n_live_screen_end_workout_3e8d6238), style = NoopType.captionNumber) }
+                        ) { Text(TargetWords.forSport(uiString(R.string.l10n_live_screen_end_workout_3e8d6238), w.sport.name), style = NoopType.captionNumber) } // fork
                     }
                 }
             }
@@ -462,6 +462,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                         viewModel.endWorkout()
                     },
                     onDismiss = { confirmingEnd = false },
+                    sport = w.sport.name, // fork
                 )
             }
         } else {

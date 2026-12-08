@@ -1,5 +1,8 @@
 package com.noop.ui
 
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.CheckCircle
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -828,10 +831,37 @@ private fun ExerciseCard(
     onRest: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    // Once every set is checked off the card folds to one line; a tap opens it again. Finishing the last
+    // set (again) folds it back, so a card opened to fix a number doesn't stay open for the rest.
+    val allDone = line.slots.isNotEmpty() && line.slots.all { it.done != null }
+    var expanded by remember(line.exercise) { mutableStateOf(false) }
+    LaunchedEffect(allDone) { if (allDone) expanded = false }
+    if (allDone && !expanded) {
+        NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { expanded = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Palette.accent)
+                Spacer(Modifier.width(Metrics.space8))
+                Column(Modifier.weight(1f)) {
+                    Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${line.slots.size} set${if (line.slots.size == 1) "" else "s"} · " + TargetLift.summary(line.slots.mapNotNull { it.done }, pounds),
+                        style = NoopType.footnote, color = Palette.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(Icons.Filled.ExpandMore, contentDescription = "Show sets for ${line.exercise}", tint = Palette.textSecondary)
+            }
+        }
+        return
+    }
     NoopCard(padding = Metrics.cardPadding) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                if (allDone) {
+                    IconButton(onClick = { expanded = false }) {
+                        Icon(Icons.Filled.ExpandLess, contentDescription = "Fold ${line.exercise}", tint = Palette.textSecondary)
+                    }
+                }
                 Box {
                     IconButton(onClick = { menu = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "More for ${line.exercise}", tint = Palette.textSecondary)
