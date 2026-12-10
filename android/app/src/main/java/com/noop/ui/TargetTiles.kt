@@ -49,6 +49,8 @@ object TargetTiles {
     fun appName(pkg: String?): String = when {
         pkg.isNullOrBlank() -> TargetSources.HEALTH_CONNECT
         pkg == "com.garmin.android.apps.connectmobile" -> "Garmin"
+        // Health Connect's own phone step counter writes under a per-device package like this.
+        pkg.startsWith("com.android.healthconnect.phone") -> "Phone"
         else -> TargetSleepSource.appLabel(pkg)
     }
 }

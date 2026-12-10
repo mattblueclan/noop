@@ -263,9 +263,9 @@ WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `
 
 ## Source priority (built 2026-12-09)
 
-Matt saw 1,760 steps in Target while Google Health showed 55. Nothing was added together: the tile showed the HIGHER
+Target's step count disagreed with Google Health's. Nothing was added together: the tile showed the HIGHER
 of the strap and Health Connect, and Health Connect's figure is its busiest single app (Oura, Garmin, Fitbit and Google
-Fit all write steps on his phone). On 2026-12-09 at 18:30 the strap had 4,699 and Health Connect's busiest app 1,861.
+Fit all write steps on his phone).
 The labels only said "Health Connect", not which app, and Health Connect's resting HR and HRV were averaged across
 every app (upstream's gap-fill for days the strap misses; still the case there).
 
@@ -290,9 +290,11 @@ every app (upstream's gap-fill for days the strap misses; still the case there).
 - **Compare:** "Compare WHOOP and Oura nights" lists every wake day both recorded (the strap's computed or exported
   night vs the app's), with bed/wake times, asleep, deep, REM, light, efficiency, HRV and resting HR, plus averages
   over the nights where both have each figure (`data/TargetCompare.kt`). A day whose strap sleep sessions all miss
-  the app's night is left out (Dec 8: the WHOOP's only "sleep" was 12:25–5:42 PM). Checked on the phone 2026-12-09:
-  18 nights; Oura averaged +34 min asleep, +1 h 10 min REM, 25 vs 44 ms HRV; Oura writes no resting HR to Health Connect.
+  the app's night is left out (a strap that was off overnight can score a daytime rest as that day's sleep).
+  Checked on the phone 2026-12-09. Oura writes no resting HR to Health Connect.
   Full-screen Target dialogs now dim fully behind them, because the window stops above the gesture bar.
+- Health Connect's own phone step counter writes under `com.android.healthconnect.phone.<id>` (labelled "Phone");
+  the Fitbit app writes a copy of the same count.
 - **Not changed:** Recovery and Strain still come from the WHOOP. Workouts can only be split strap vs Health Connect
   as a whole (Health Connect workout rows don't keep their app).
 - Tests: `TargetPriorityTest`, `TargetSleepSourceTest` (both sleep orders).
