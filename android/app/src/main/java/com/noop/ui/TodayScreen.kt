@@ -465,8 +465,10 @@ fun TodayScreen(
         if (selectedDayOffset == 0) today?.day ?: selectedDay.toString() else selectedDay.toString()
     }
     val historicalMetric = remember(days, selectedDayKey) { days.lastOrNull { it.day == selectedDayKey } }
-    val displayMetric = remember(today, historicalMetric, selectedDayOffset) {
-        if (selectedDayOffset == 0) today ?: historicalMetric else historicalMetric
+    val targetNoNight by androidx.compose.runtime.produceState(false, selectedDayKey, today?.recovery, historicalMetric?.recovery) { value = TargetSources.noOvernightSleep(viewModel.repo, viewModel.activeStrapId, selectedDayKey) } // fork: daytime "night" (TargetSources.kt)
+    val displayMetric = remember(today, historicalMetric, selectedDayOffset, targetNoNight) {
+        (if (selectedDayOffset == 0) today ?: historicalMetric else historicalMetric)
+            ?.let { if (targetNoNight) it.copy(recovery = null, avgHrv = null, avgSdnn = null) else it } // fork
     }
     val dayCycleMode = NoopPrefs.dayCycleMode(LocalContext.current)
     // Steps alone use the physiological sleep-onset cycle. Every other field stays on the dashboard's

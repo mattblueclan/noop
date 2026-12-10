@@ -259,6 +259,12 @@ WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `
   Connect active + resting; Burned = strap "above resting" vs Health Connect active.
 - **Matt's phone, 2026-12-07:** Calories and Burned need Data Sources → Health Connect → **Activity** ticked and
   its permissions granted; body fat needs Fitbit allowed to write Body fat in Health Connect (Target already reads it).
+- **Recovery needs a real night** (2026-12-09, `TARGET_NEED_NIGHT`): with the WHOOP off overnight (Oura on instead), the
+  strap scored daytime rests as that day's sleep and computed Recovery from them, so Recovery moved during the day.
+  `TargetSources.noOvernightSleep` now blanks Recovery and the strap's HRV for a day whose strap sleep sessions exist
+  but none covers at least an hour between midnight and 06:00; the ring reads "No WHOOP night" and the HRV tile falls
+  back to the second app. Days with no strap sessions at all (the WHOOP export) are left alone. One `// fork` edit to
+  `displayMetric` in `TodayScreen.kt`. A night-shift sleeper would trip it.
 - Tests: `android/app/src/test/java/com/noop/ui/TargetSourcesTest.kt`.
 
 ## Source priority (built 2026-12-09)

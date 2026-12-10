@@ -29,4 +29,16 @@ class TargetSourcesTest {
         assertEquals("WHOOP", TargetSources.label("my-whoop"))
         assertEquals("Health Connect sleep", TargetSources.label(TargetSleepSource.DEVICE_ID))
     }
+    @Test fun recoveryNeedsAnOvernightSleep() {
+        val m = 1_000_000L // a local midnight
+        val h = 3_600L
+        // 22:20 to 06:27: a real night.
+        assertEquals(false, TargetSources.noOvernightSleep(listOf((m - 2 * h + 20 * 60) to (m + 6 * h + 27 * 60)), m))
+        // Only daytime rests (08:35-13:08, 17:27-19:30): no night.
+        assertEquals(true, TargetSources.noOvernightSleep(listOf((m + 8 * h) to (m + 13 * h), (m + 17 * h) to (m + 19 * h)), m))
+        // 05:10-07:00 covers only 50 minutes of the window: not enough.
+        assertEquals(true, TargetSources.noOvernightSleep(listOf((m + 5 * h + 10 * 60) to (m + 7 * h)), m))
+        // No sessions at all: nothing to judge, so the score stays.
+        assertEquals(false, TargetSources.noOvernightSleep(emptyList(), m))
+    }
 }

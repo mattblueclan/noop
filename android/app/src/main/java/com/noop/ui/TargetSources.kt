@@ -9,6 +9,10 @@ import com.noop.data.WhoopRepository
  *  today has none yet. The rings read "No Data" until today's own score exists. */
 const val TARGET_NO_CARRY = true
 
+/** Today switch (2026-12-09): true blanks Recovery (and the strap's HRV) on a day the WHOOP has no real
+ *  overnight sleep, instead of scoring it from a daytime rest the strap took for sleep. */
+const val TARGET_NEED_NIGHT = true
+
 /** Today switch (2026-12-07): true shows where each hero score and Key Metrics tile came from. */
 const val TARGET_SOURCE_LABELS = true
 
@@ -51,6 +55,40 @@ object TargetSources {
      */
     fun dayCycleMode(context: Context, stored: DayCycleMode): DayCycleMode =
         if (TargetSleepSource.sourcePackage(context) != null) DayCycleMode.MIDNIGHT else stored
+
+    /** The night window a real overnight sleep must cover part of: midnight to 06:00 on the wake day. */
+    private const val NIGHT_END_HOUR = 6L
+    /** How much of that window (seconds) a strap session must cover to count as a night. */
+    private const val NIGHT_MIN_OVERLAP_S = 3_600L
+
+    /**
+     * True when the strap's sleep for [day] was all daytime: it has sessions near that day, and none covers
+     * at least an hour between midnight and 06:00. False when it does, or when there are no sessions at all
+     * (nothing to judge; a day from the WHOOP export keeps WHOOP's own score). [sessions] are (start, end)
+     * epoch seconds; [midnight] is the day's local midnight. A night-shift sleeper would trip this; the
+     * switch is [TARGET_NEED_NIGHT].
+     */
+    fun noOvernightSleep(sessions: List<Pair<Long, Long>>, midnight: Long): Boolean {
+        if (sessions.isEmpty()) return false
+        val nightEnd = midnight + NIGHT_END_HOUR * 3_600L
+        return sessions.none { (s, e) -> minOf(e, nightEnd) - maxOf(s, midnight) >= NIGHT_MIN_OVERLAP_S }
+    }
+
+    /** [noOvernightSleep] for [dayKey] from the strap's stored sessions (computed and exported). */
+    suspend fun noOvernightSleep(repo: WhoopRepository, strapId: String?, dayKey: String?): Boolean {
+        if (!TARGET_NEED_NIGHT || dayKey == null) return false
+        val day = runCatching { java.time.LocalDate.parse(dayKey) }.getOrNull() ?: return false
+        val zone = java.time.ZoneId.systemDefault()
+        val midnight = day.atStartOfDay(zone).toEpochSecond()
+        // Sessions that END on the wake day (from 18:00 the evening before, so a late bedtime counts too).
+        val from = midnight - 6 * 3_600L
+        val to = midnight + 86_400L
+        val ids = buildList { strapId?.let { add("$it-noop"); add(it) }; add("my-whoop-noop"); add("my-whoop") }.distinct()
+        val sessions = ids.flatMap { id -> runCatching { repo.sleepSessionsForDevice(id, from - 86_400L, to) }.getOrDefault(emptyList()) }
+            .filter { it.endTs in from until to }
+            .map { it.effectiveStartTs to it.endTs }
+        return noOvernightSleep(sessions, midnight)
+    }
 
     /** A readable name for a stored row's source id. */
     fun label(sourceId: String?, context: Context? = null): String? = when {
