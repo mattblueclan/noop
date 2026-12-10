@@ -406,6 +406,7 @@ object HealthConnectImporter {
         // per-stage minutes here, paired with its wake day for the coveredDays gate at write-out.
         val hcSleepSessions = ArrayList<Pair<String, SleepSession>>()
         val targetSleep = TargetSleepImport.Collector(context) // fork: Target's sleep source
+        val targetHc = com.noop.data.TargetHcBySource.Collector() // fork: per-app figures (TargetHcBySource.kt)
 
         try {
             // --- Steps ---
@@ -417,6 +418,7 @@ object HealthConnectImporter {
                 val b = bucket(dayOf(r.startTime, r.startZoneOffset))
                 val src = r.metadata.dataOrigin.packageName
                 b.stepsBySource[src] = (b.stepsBySource[src] ?: 0L) + r.count
+                targetHc.steps(dayOf(r.startTime, r.startZoneOffset), src, r.count) // fork
             }
             // --- Total calories burned (basal + active) ---
             // #589: per-SOURCE sums, max-across-sources at write-out (same overlap reasoning as steps).
@@ -452,12 +454,14 @@ object HealthConnectImporter {
                 val b = bucket(dayOf(r.time, r.zoneOffset))
                 b.rhrSum += r.beatsPerMinute
                 b.rhrCount += 1
+                targetHc.restingHr(dayOf(r.time, r.zoneOffset), r.metadata.dataOrigin.packageName, r.beatsPerMinute) // fork
             }
             // --- HRV (RMSSD, ms) -> per-day average ---
             readSelected(HeartRateVariabilityRmssdRecord::class) { r ->
                 val b = bucket(dayOf(r.time, r.zoneOffset))
                 b.hrvSum += r.heartRateVariabilityMillis
                 b.hrvCount += 1
+                targetHc.hrv(dayOf(r.time, r.zoneOffset), r.metadata.dataOrigin.packageName, r.heartRateVariabilityMillis) // fork
             }
             // --- Sleep sessions -> per-day total sleep minutes, assigned to the WAKE day ---
             targetSleep.readOk = readSelected(SleepSessionRecord::class) { r -> // fork: readOk
@@ -862,6 +866,7 @@ object HealthConnectImporter {
                 repo.upsertWorkouts(workouts)
             }
             targetSleep.store(repo) // fork: replace the stored sleep-app nights
+            targetHc.save(context) // fork: per-app figures
         } catch (e: Exception) {
             return ImportSummary.failure(SOURCE, "Saving Health Connect data failed: ${e.message}")
         }
@@ -961,6 +966,7 @@ object HealthConnectImporter {
             }
         }
         val sum = maxSourceLong(stepsBySource) // #589 de-overlap: max source, not cross-source sum
+        com.noop.data.TargetHcBySource.recordTodaySteps(context, dayKey, stepsBySource) // fork: per-app steps
 
         val existing = try {
             repo.appleDaily(HC_DEVICE, dayKey, dayKey).firstOrNull()

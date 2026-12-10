@@ -196,7 +196,13 @@ fun TargetExercisePicker(
     var revision by remember { mutableStateOf(0) }
     var editing by remember { mutableStateOf<TargetExercises.Item?>(null) }
     var creating by remember { mutableStateOf<String?>(null) }
-    FullScreen(title, onDismiss) {
+    // "New" is always visible: the search box's "Create …" row only appears once something is typed.
+    FullScreen(title, onDismiss, actions = {
+        TextButton(onClick = { creating = "" }) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(Metrics.space4)); Text("New")
+        }
+    }) {
         ExerciseBrowser(
             deviceId, revision, exclude,
             createLabel = { "Create \"$it\"" },

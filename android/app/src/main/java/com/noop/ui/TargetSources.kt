@@ -16,7 +16,8 @@ const val TARGET_SOURCE_LABELS = true
  * Fork-only (Target): where Today's numbers come from, and the rules that pick between the WHOOP and
  * Health Connect.
  *
- * Steps, Calories and Burned can come from both. Each day takes the HIGHER of the two, never the sum:
+ * Calories and Burned can come from both. Each day takes the HIGHER of the two, never the sum (Steps,
+ * HRV and resting HR follow Source priority instead: TargetTiles.kt):
  * the WHOOP counts nothing while it is off the wrist, and a phone or scale app writing Health Connect
  * counts the same walk again, so adding them double-counts. The same max-per-source rule is what
  * upstream's Health Connect import already applies between apps (#589).

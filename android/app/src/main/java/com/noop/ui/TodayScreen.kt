@@ -6007,7 +6007,7 @@ private fun MetricGrid(
     // Exception for the actionable blank WHOOP 4.0 state: it opens the canonical calibration screen.
     onOpenStepsCalibration: () -> Unit = {},
 ) {
-    val targetSteps = TargetSources.pick(d?.steps?.toDouble(), importedStepsForDay?.toDouble()) // fork: higher of strap and Health Connect
+    val targetSteps = TargetTiles.steps(LocalContext.current, targetDayKey, d?.steps?.toDouble(), importedStepsForDay?.toDouble()) // fork: source priority (TargetTiles.kt)
     val realStepsForDay = if (TARGET_SOURCE_LABELS) targetSteps?.value?.roundToInt() else d?.steps ?: importedStepsForDay // fork
     val stepsOpenCalibration = stepsTileShouldOpenCalibration(
         realSteps = realStepsForDay,
@@ -6069,8 +6069,9 @@ private fun MetricGrid(
             },
         ),
         KeyMetric.HRV to run {
-            val v = d?.avgHrv ?: carriedDay?.avgHrv
-            KeyTileData(
+            val targetV = if (TARGET_SOURCE_LABELS) TargetTiles.hrv(LocalContext.current, targetDayKey, d?.avgHrv) else null // fork: source priority
+            val v = if (TARGET_SOURCE_LABELS) targetV?.value else d?.avgHrv ?: carriedDay?.avgHrv // fork
+            KeyTileData(source = targetV?.source, // fork
                 label = "HRV",
                 value = v?.let { "${it.roundToInt()}" } ?: NO_DATA,
                 unit = if (v != null) "ms" else "",
@@ -6080,8 +6081,9 @@ private fun MetricGrid(
             )
         },
         KeyMetric.RESTING_HR to run {
-            val v = d?.restingHr ?: carriedDay?.restingHr
-            KeyTileData(
+            val targetV = if (TARGET_SOURCE_LABELS) TargetTiles.restingHr(LocalContext.current, targetDayKey, d?.restingHr?.toDouble()) else null // fork: source priority
+            val v = if (TARGET_SOURCE_LABELS) targetV?.value?.roundToInt() else d?.restingHr ?: carriedDay?.restingHr // fork
+            KeyTileData(source = targetV?.source, // fork
                 label = uiString(R.string.l10n_today_screen_rest_hr_04005617),
                 value = v?.toString() ?: NO_DATA,
                 unit = if (v != null) "bpm" else "",

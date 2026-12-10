@@ -3,11 +3,18 @@ package com.noop.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 /** Fork-only (Target): the "Sleep source" setting, an app's Health Connect night replacing the strap's. */
 class TargetSleepSourceTest {
     private val id = TargetSleepSource.DEVICE_ID
+
+    // Most tests here cover the app-first order (Source priority → Sleep: the app); the WHOOP-first
+    // tests at the end switch it off.
+    @Before fun appFirst() { TargetPriority.sleepAppFirst = true }
+    @After fun reset() { TargetPriority.sleepAppFirst = false }
 
     private fun night(day: String, start: Long, hours: Double, light: Double = 0.0, deep: Double = 0.0,
                       rem: Double = 0.0, awake: Double = 0.0) =
@@ -100,5 +107,44 @@ class TargetSleepSourceTest {
         // No app nights: the list is returned as is.
         val merged = listOf(strapNight)
         assertTrue(TargetSleepSource.overlaySessions(merged, emptyList()) === merged)
+    }
+
+    // MARK: - WHOOP first (Source priority → Sleep: WHOOP), the app night only as a fallback
+
+    @Test fun whoopFirstMovesTheAppToTheEndOfTheComputedBucket() {
+        TargetPriority.sleepAppFirst = false
+        assertEquals(listOf("my-whoop"), TargetSleepSource.withSleepSource(listOf(id, "my-whoop")))
+        assertEquals(listOf("my-whoop-noop", id), TargetSleepSource.withSleepFallback(listOf("my-whoop-noop")))
+        val base = WhoopRepository.sourceCandidates("sleep_performance", "my-whoop", "my-whoop")
+        val out = TargetSleepSource.withSleepCandidate(base, "my-whoop", "my-whoop")
+        assertEquals(WhoopRepository.MetricSourceCandidate(id, "sleep_performance"), out.last())
+        assertEquals(base, out.dropLast(1))
+        TargetPriority.sleepAppFirst = true
+        assertEquals(listOf("my-whoop-noop"), TargetSleepSource.withSleepFallback(listOf("my-whoop-noop")))
+    }
+
+    @Test fun whoopFirstKeepsTheStrapNightAndFallsBackToTheApp() {
+        TargetPriority.sleepAppFirst = false
+        val app6 = TargetSleepSource.dailyRow(night("2026-12-06", 1_000_000, 8.0, light = 240.0, deep = 90.0, rem = 100.0))
+        val app7 = TargetSleepSource.dailyRow(night("2026-12-07", 1_090_000, 7.0, light = 240.0, deep = 80.0, rem = 90.0))
+        // The 6th: the strap has a night, so it stays. The 7th: the strap was off overnight (steps only).
+        val strap6 = DailyMetric(deviceId = "my-whoop-noop", day = "2026-12-06", totalSleepMin = 380.0, deepMin = 60.0, recovery = 71.0)
+        val strap7 = DailyMetric(deviceId = "my-whoop-noop", day = "2026-12-07", steps = 5000, strain = 9.0)
+        val computed = WhoopRepository.unionByDay(listOf(listOf(strap6, strap7), listOf(app6, app7)))
+        val days = WhoopRepository.mergeDaily(emptyList(), computed).associateBy { it.day }
+        assertEquals(380.0, days.getValue("2026-12-06").totalSleepMin!!, 0.0)
+        assertEquals(60.0, days.getValue("2026-12-06").deepMin!!, 0.0)
+        assertEquals(410.0, days.getValue("2026-12-07").totalSleepMin!!, 0.0)
+        assertEquals(5000, days.getValue("2026-12-07").steps)
+        assertEquals(9.0, days.getValue("2026-12-07").strain!!, 0.0)
+    }
+
+    @Test fun whoopFirstOverlayAddsOnlyNightsTheStrapMissed() {
+        TargetPriority.sleepAppFirst = false
+        val strapNight = SleepSession("my-whoop-noop", startTs = 1_000_000, endTs = 1_028_000)
+        val appSame = SleepSession(id, startTs = 999_000, endTs = 1_027_000)
+        val appMissed = SleepSession(id, startTs = 1_090_000, endTs = 1_115_000)
+        val out = TargetSleepSource.overlaySessions(listOf(strapNight), listOf(appSame, appMissed))
+        assertEquals(setOf(strapNight, appMissed), out.toSet())
     }
 }

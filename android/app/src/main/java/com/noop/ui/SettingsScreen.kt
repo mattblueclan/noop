@@ -3744,6 +3744,8 @@ fun SettingsScreen(
             }
         }
 
+        TargetPriorityEntry(vm.repo, vm.activeStrapId) // fork: Source priority (TargetPriorityScreen.kt)
+
         // --- Automatic backups ---
         // Discoverability signpost: the daily-backup toggle, folder picker and keep-count live on the
         // separate Backup & Sync screen; surface an entry here, right under the one-off Backup & restore,

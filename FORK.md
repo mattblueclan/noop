@@ -208,9 +208,9 @@ Connect), WHOOP for activity.
 
 ## Oura for sleep (built 2026-12-06)
 
-Matt wears the Oura ring for sleep and the WHOOP for everything else. Data Sources → **Sleep source** (a card under
-Health Connect, `ui/TargetSleepSourceCard.kt`) picks "WHOOP strap" (default) or an app that shares sleep with Health
-Connect: Oura (`com.ouraring.oura`) plus any other app seen writing sleep in the last 30 days. Pref
+Matt wears the Oura ring for sleep and the WHOOP for everything else. The second source app (originally Data Sources →
+"Sleep source"; since 2026-12-09 the **Source priority** screen, see below) is "None" (default) or an app that shares
+sleep with Health Connect: Oura (`com.ouraring.oura`) plus any other app seen writing sleep in the last 30 days. Pref
 `target.sleepSource` (empty = strap), so each install (the kids') chooses its own. Plan and reasoning:
 [docs/fork/OURA_SLEEP_PLAN.md](docs/fork/OURA_SLEEP_PLAN.md).
 
@@ -254,12 +254,45 @@ WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `
   WHOOP night" / "No night yet") and a small line on each Key Metrics tile that has a value. `TodayScreen.kt` edits:
   `targetHeroSources` / `targetEnergy` state, the `targetCaptions` parameter on `ScoreHeroRow`, `targetDescriptors`
   and `KeyTileData.source` (all `// fork`).
-- **Steps, Calories and Burned** each take the HIGHER of the strap and Health Connect per day, never the sum
-  (`TargetSources.pick`); Health Connect itself is already max-per-app (#589). Calories = strap total vs Health
+- **Calories and Burned** each take the HIGHER of the strap and Health Connect per day, never the sum
+  (`TargetSources.pick`). Steps did too until 2026-12-09; now it follows Source priority (below); Health Connect itself is already max-per-app (#589). Calories = strap total vs Health
   Connect active + resting; Burned = strap "above resting" vs Health Connect active.
 - **Matt's phone, 2026-12-07:** Calories and Burned need Data Sources → Health Connect → **Activity** ticked and
   its permissions granted; body fat needs Fitbit allowed to write Body fat in Health Connect (Target already reads it).
 - Tests: `android/app/src/test/java/com/noop/ui/TargetSourcesTest.kt`.
+
+## Source priority (built 2026-12-09)
+
+Matt saw 1,760 steps in Target while Google Health showed 55. Nothing was added together: the tile showed the HIGHER
+of the strap and Health Connect, and Health Connect's figure is its busiest single app (Oura, Garmin, Fitbit and Google
+Fit all write steps on his phone). On 2026-12-09 at 18:30 the strap had 4,699 and Health Connect's busiest app 1,861.
+The labels only said "Health Connect", not which app, and Health Connect's resting HR and HRV were averaged across
+every app (upstream's gap-fill for days the strap misses; still the case there).
+
+- **Settings → Source priority** (also the card on Data Sources that replaced "Sleep source";
+  `ui/TargetPriorityScreen.kt`, one `// fork` line each in `SettingsScreen.kt` and `DataSourcesScreen.kt`): pick the
+  second source app (None / Oura / any app writing sleep), then for Sleep, HRV, Resting HR, Steps and Workouts which
+  comes first: WHOOP or the app. A day uses the first source when it has data and falls back to the other when it
+  has none. Never averaged, never added. Prefs `target.priority.<metric>` = `whoop` | `app`; Sleep defaults to the app
+  when one was already the sleep source (Matt's phone), everything else to WHOOP. Logic in `data/TargetPriority.kt`.
+- **Per-app Health Connect figures:** `data/TargetHcBySource.kt` keeps each app's own steps, resting HR and HRV per day
+  in `files/target_hc_sources.json` (400 days; no schema change). Filled by the Health Connect import and the live
+  steps top-up (`// fork` lines in `HealthConnectImporter.kt`).
+- **Tiles:** Steps, HRV and Resting HR (`ui/TargetTiles.kt`, `// fork` edits in `TodayScreen.kt`) show the priority's
+  value and label it with the app's name ("Oura", "Garmin"…) or "WHOOP". HRV and Resting HR no longer carry the
+  previous day forward. With no second app, Steps falls back to the busiest app, labelled with its name.
+- **Sleep:** app first = the old behaviour (`sleep-hc` first in the imported bucket). WHOOP first = `sleep-hc` goes LAST
+  in the computed bucket (`TargetSleepSource.withSleepFallback`, three `// fork` lines in `WhoopRepository.kt`), so it
+  only fills a day with no strap night; the sleep resolver and the Sleep tab's session overlay follow the same order.
+  The order is cached in `TargetPriority.sleepAppFirst` (set in `NoopApplication.onCreate`, one `// fork` line). A strap
+  "night" of any length counts (Dec 7's 54 min beats Oura when WHOOP is first). Choosing None deletes the `sleep-hc` rows.
+- **Workouts:** Today's list shows the day's strap/Target sessions OR its Health Connect sessions, per the priority.
+- **Compare:** "Compare WHOOP and Oura nights" lists every wake day both recorded (the strap's computed or exported
+  night vs the app's), with bed/wake times, asleep, deep, REM, light, efficiency, HRV and resting HR, plus averages
+  over the nights where both have each figure (`data/TargetCompare.kt`).
+- **Not changed:** Recovery and Strain still come from the WHOOP. Workouts can only be split strap vs Health Connect
+  as a whole (Health Connect workout rows don't keep their app).
+- Tests: `TargetPriorityTest`, `TargetSleepSourceTest` (both sleep orders).
 
 ## Lifting logger (built 2026-12-06)
 
@@ -278,7 +311,8 @@ with the normal Weightlifting workout, so Strain is unchanged.
 - **Equipment** is a pref (`target.exerciseEquipment`, exercise id → token), because `liftExercise` has no column for it
   and the fork avoids upstream schema changes. It is not in `.noopbak`; without it, equipment is guessed from the name.
 - **Picker** (Add exercise / Swap): full screen, with search (every word must match), muscle-group and equipment chips,
-  Recent then A–Z, a pencil to edit, and "Create "…"" for a new name.
+  Recent then A–Z, a pencil to edit, and "Create "…"" for a new name. Since 2026-12-09 a **New** button in its top
+  bar too, because the "Create" row only shows once something is typed and Matt took the list for fixed.
 - **Routine editor and live session:** tap an exercise name for "Swap for another exercise" (a different lift with its
   own history, e.g. incline instead of flat) or "Edit this exercise". In a session, Swap works only before any of that
   exercise's sets is logged.
@@ -358,7 +392,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetSleepSourceCard.kt`, `android/.../ui/TargetSources.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`

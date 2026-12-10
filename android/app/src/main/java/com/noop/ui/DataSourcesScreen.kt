@@ -647,7 +647,7 @@ fun DataSourcesScreen(vm: AppViewModel) {
         }
         }
 
-        item { TargetSleepSourceCard(vm.repo, busy = busy, onImport = { startHealthConnect() }) } // fork: Sleep source
+        item { TargetPriorityEntry(vm.repo, vm.activeStrapId, busy = busy, onImport = { startHealthConnect() }) } // fork: Source priority (TargetPriorityScreen.kt)
 
         // --- Nutrition CSV (calories / macros / body weight) ---
         item {

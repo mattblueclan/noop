@@ -61,7 +61,13 @@ object TargetSleepSource {
 
     /** The imported source ids with [DEVICE_ID] first, so its sleep group wins the per-column coalesce. */
     fun withSleepSource(importedIds: List<String>): List<String> =
-        if (DEVICE_ID in importedIds) importedIds else listOf(DEVICE_ID) + importedIds
+        if (!TargetPriority.sleepAppFirst) importedIds.filter { it != DEVICE_ID } // WHOOP first: see withSleepFallback
+        else if (DEVICE_ID in importedIds) importedIds else listOf(DEVICE_ID) + importedIds
+
+    /** With the strap first ([TargetPriority]), the app's nights go LAST in the computed bucket, so the
+     *  per-column coalesce only takes their sleep group on a day the strap has no night for. */
+    fun withSleepFallback(computedIds: List<String>): List<String> =
+        if (TargetPriority.sleepAppFirst || DEVICE_ID in computedIds) computedIds else computedIds + DEVICE_ID
 
     /** The resolver's candidates with [DEVICE_ID] first, but only for the strap's own series. */
     fun withSleepCandidate(
@@ -72,8 +78,9 @@ object TargetSleepSource {
         if (preferredSource != "my-whoop" && preferredSource != strapDeviceId) return candidates
         if (candidates.isEmpty()) return candidates
         val key = candidates.first().key
-        return listOf(WhoopRepository.MetricSourceCandidate(DEVICE_ID, key)) +
-            candidates.filter { it.source != DEVICE_ID }
+        val app = WhoopRepository.MetricSourceCandidate(DEVICE_ID, key)
+        val rest = candidates.filter { it.source != DEVICE_ID }
+        return if (TargetPriority.sleepAppFirst) listOf(app) + rest else rest + app
     }
 
     /**
@@ -83,6 +90,11 @@ object TargetSleepSource {
      */
     fun overlaySessions(merged: List<SleepSession>, appNights: List<SleepSession>): List<SleepSession> {
         if (appNights.isEmpty()) return merged
+        if (!TargetPriority.sleepAppFirst) {
+            // Strap first: an app night only shows where the strap has no session overlapping it.
+            val strap = merged.filter { it.deviceId != DEVICE_ID }
+            return strap + appNights.filter { n -> strap.none { s -> overlaps(s, n) } }
+        }
         val kept = merged.filter { s ->
             s.deviceId != DEVICE_ID && appNights.none { n -> overlaps(s, n) }
         }

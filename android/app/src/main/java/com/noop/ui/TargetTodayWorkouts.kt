@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.noop.data.TargetPriority
 import com.noop.data.WorkoutRow
 import java.time.Instant
 import java.time.LocalDate
@@ -33,6 +34,9 @@ import kotlin.math.roundToInt
 /** Today switch (2026-12-05): true replaces upstream's 14-day "Latest Workouts" cards with this list. */
 const val TARGET_TODAY_WORKOUTS = true
 
+/** The `source` Health Connect workouts are stored under (HealthConnectImporter.HC_WORKOUT_SOURCE). */
+private const val HC_WORKOUTS = "health-connect"
+
 /**
  * Fork-only (Target): "Today's Workouts", every activity and workout that started on the day on screen,
  * newest first, as compact one-line rows (sport, time, duration, calories) instead of upstream's tall
@@ -43,10 +47,14 @@ const val TARGET_TODAY_WORKOUTS = true
 fun TargetTodayWorkouts(recent: List<WorkoutRow>, day: LocalDate, isToday: Boolean, onSelect: (WorkoutRow) -> Unit) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val rows = remember(recent, day) {
-        TargetSportRenames.apply(context, WorkoutEditing.dedupCrossSource(recent))
+    val primary = TargetPriority.primary(context, TargetPriority.Metric.WORKOUTS)
+    val (rows, rowSource) = remember(recent, day, primary) {
+        val all = TargetSportRenames.apply(context, WorkoutEditing.dedupCrossSource(recent))
             .filter { Instant.ofEpochSecond(it.startTs).atZone(zone).toLocalDate() == day }
             .sortedByDescending { it.startTs }
+        // Source priority: the strap's and Target's own sessions vs Health Connect's, per day, never both.
+        val (app, whoop) = all.partition { it.source == HC_WORKOUTS }
+        TargetPriority.pickList(primary, whoop, app)
     }
     val timeFmt = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(zone) }
 
@@ -82,7 +90,8 @@ fun TargetTodayWorkouts(recent: List<WorkoutRow>, day: LocalDate, isToday: Boole
                     Text(sport, style = NoopType.body, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val start = timeFmt.format(Instant.ofEpochSecond(w.startTs))
                     val span = if (w.endTs > w.startTs) "$start - ${timeFmt.format(Instant.ofEpochSecond(w.endTs))}" else start
-                    Text("${duration(w)} · $span", style = NoopType.caption, color = Palette.textSecondary, maxLines = 1)
+                    val from = if (rowSource == TargetPriority.Source.APP) " · ${TargetSources.HEALTH_CONNECT}" else ""
+                    Text("${duration(w)} · $span$from", style = NoopType.caption, color = Palette.textSecondary, maxLines = 1)
                 }
                 w.energyKcal?.let {
                     Spacer(Modifier.width(Metrics.space8))

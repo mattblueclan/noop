@@ -2078,7 +2078,7 @@ class WhoopRepository(
      */
     suspend fun daysMerged(deviceId: String): List<DailyMetric> {
         val imported = unionByDay(TargetSleepSource.withSleepSource(importedSourceIds(deviceId)).map { dao.days(it) }) // fork
-        val computed = unionByDay(computedSourceIds(deviceId).map { dao.days(it) })
+        val computed = unionByDay(TargetSleepSource.withSleepFallback(computedSourceIds(deviceId)).map { dao.days(it) }) // fork
         val activityFile = dao.days(ACTIVITY_FILE_SOURCE)
         // H5 (#509): days the user hand-edited the sleep of (the edit lives under the computed source); on
         // those days the computed sleep fields win over a re-imported night. Pool the edited sessions across
@@ -2115,7 +2115,7 @@ class WhoopRepository(
     fun daysMergedFlow(deviceId: String): Flow<List<DailyMetric>> =
         combine(
             unionDaysFlow(TargetSleepSource.withSleepSource(importedSourceIds(deviceId)).map { dao.daysFlow(it) }), // fork
-            unionDaysFlow(computedSourceIds(deviceId).map { dao.daysFlow(it) }),
+            unionDaysFlow(TargetSleepSource.withSleepFallback(computedSourceIds(deviceId)).map { dao.daysFlow(it) }), // fork
             dao.daysFlow(ACTIVITY_FILE_SOURCE),
             editedSleepSessionsFlow(deviceId),
         ) { imported, computed, activityFile, edited ->
@@ -2143,7 +2143,7 @@ class WhoopRepository(
     fun recentDaysMergedFlow(deviceId: String): Flow<List<DailyMetric>> =
         combine(
             unionDaysFlow(TargetSleepSource.withSleepSource(importedSourceIds(deviceId)).map { dao.recentDaysFlow(it, RECENT_DAYS_CAP) }), // fork
-            unionDaysFlow(computedSourceIds(deviceId).map { dao.recentDaysFlow(it, RECENT_DAYS_CAP) }),
+            unionDaysFlow(TargetSleepSource.withSleepFallback(computedSourceIds(deviceId)).map { dao.recentDaysFlow(it, RECENT_DAYS_CAP) }), // fork
             dao.recentDaysFlow(ACTIVITY_FILE_SOURCE, RECENT_DAYS_CAP),
             editedSleepSessionsFlow(deviceId),
         ) { imported, computed, activityFile, edited ->
