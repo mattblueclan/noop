@@ -88,4 +88,18 @@ class TargetPriorityTest {
         assertEquals(60.0, s.whoop.getValue("hrv"), 0.0)
         assertNull(s.whoop["restingHr"])
     }
+
+    @Test fun compareShowsTheStrapSessionThatOverlapsTheNightNotANap() {
+        val strap = listOf(DailyMetric(deviceId = "my-whoop-noop", day = "d", totalSleepMin = 256.0))
+        val app = listOf(DailyMetric(deviceId = TargetSleepSource.DEVICE_ID, day = "d", totalSleepMin = 422.0))
+        val nap = SleepSession("my-whoop-noop", startTs = 50_000, endTs = 70_000) // longer, but in the afternoon
+        val night = SleepSession("my-whoop-noop", startTs = 3_000, endTs = 12_000)
+        val appNight = SleepSession(TargetSleepSource.DEVICE_ID, startTs = 0, endTs = 25_000)
+        val n = TargetCompare.nights(strap, app, listOf(nap, night), listOf(appNight), emptyMap(), emptyMap()) { "d" }.single()
+        assertEquals(3_000L, n.whoop.bedTs)
+        assertEquals(12_000L, n.whoop.wakeTs)
+        // Only the afternoon session: the strap was off overnight, so the day is not compared.
+        assertEquals(emptyList<TargetCompare.Night>(),
+            TargetCompare.nights(strap, app, listOf(nap), listOf(appNight), emptyMap(), emptyMap()) { "d" })
+    }
 }

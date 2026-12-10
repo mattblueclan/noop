@@ -204,7 +204,7 @@ fun TargetPriorityDialog(repo: WhoopRepository, strapId: String?, busy: Boolean,
             }
             item {
                 NoopButton(
-                    text = "Compare WHOOP and ${appName ?: "Oura"} nights",
+                    text = "Compare nights",
                     leadingIcon = Icons.Filled.CompareArrows,
                     kind = NoopButtonKind.Secondary,
                     fullWidth = true,
@@ -227,7 +227,7 @@ private fun MetricRow(m: Metric, appName: String?, enabled: Boolean, onChanged: 
             val selected = primary == s && (enabled || s == Source.WHOOP)
             val shape = RoundedCornerShape(Metrics.cornerSm)
             Box(
-                Modifier.padding(start = Metrics.space8).width(96.dp).heightIn(min = 40.dp)
+                Modifier.padding(start = Metrics.space8).width(108.dp).heightIn(min = 40.dp)
                     .background(if (selected) Palette.accent else Palette.surfaceRaised, shape)
                     .border(1.dp, if (selected) Palette.accent else Palette.hairline, shape)
                     .clickable(enabled = enabled && primary != s) {

@@ -289,7 +289,10 @@ every app (upstream's gap-fill for days the strap misses; still the case there).
 - **Workouts:** Today's list shows the day's strap/Target sessions OR its Health Connect sessions, per the priority.
 - **Compare:** "Compare WHOOP and Oura nights" lists every wake day both recorded (the strap's computed or exported
   night vs the app's), with bed/wake times, asleep, deep, REM, light, efficiency, HRV and resting HR, plus averages
-  over the nights where both have each figure (`data/TargetCompare.kt`).
+  over the nights where both have each figure (`data/TargetCompare.kt`). A day whose strap sleep sessions all miss
+  the app's night is left out (Dec 8: the WHOOP's only "sleep" was 12:25–5:42 PM). Checked on the phone 2026-12-09:
+  18 nights; Oura averaged +34 min asleep, +1 h 10 min REM, 25 vs 44 ms HRV; Oura writes no resting HR to Health Connect.
+  Full-screen Target dialogs now dim fully behind them, because the window stops above the gesture bar.
 - **Not changed:** Recovery and Strain still come from the WHOOP. Workouts can only be split strap vs Health Connect
   as a whole (Health Connect workout rows don't keep their app).
 - Tests: `TargetPriorityTest`, `TargetSleepSourceTest` (both sleep orders).

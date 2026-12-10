@@ -222,6 +222,10 @@ private fun SelectRow(label: String, icon: androidx.compose.ui.graphics.vector.I
 @Composable
 internal fun FullScreen(title: String, onClose: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // The dialog window stops above the gesture bar, so whatever is beneath showed through there. A full dim
+        // turns that strip black, like the status bar above.
+        val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect { window?.setDimAmount(1f) }
         Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
                 Row(

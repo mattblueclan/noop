@@ -6,7 +6,8 @@ package com.noop.data
  *
  * A night counts when the strap's day row (computed by Target, or from the WHOOP export) and the app's
  * [TargetSleepSource.DEVICE_ID] row both carry a sleep total for the same wake day. Times come from each
- * side's longest session ending that day. HRV and resting HR are the strap row's against the app's own
+ * side's longest session ending that day (the strap's one overlapping the app's night). A day whose strap
+ * sessions all miss the app's night is left out. HRV and resting HR are the strap row's against the app's own
  * figures ([TargetHcBySource]), each only when both sides have one.
  */
 object TargetCompare {
@@ -57,9 +58,24 @@ object TargetCompare {
     ): List<Night> {
         val strapByDay = LinkedHashMap<String, DailyMetric>()
         for (r in strapRows) if (r.totalSleepMin != null && r.totalSleepMin > 0 && r.day !in strapByDay) strapByDay[r.day] = r
-        val strapSess = strapSessions.groupBy { dayOf(it.endTs) }.mapValues { (_, l) -> l.maxByOrNull { it.endTs - it.effectiveStartTs }!! }
         val appSess = appSessions.groupBy { dayOf(it.endTs) }.mapValues { (_, l) -> l.maxByOrNull { it.endTs - it.effectiveStartTs }!! }
-        return appRows.filter { it.totalSleepMin != null && it.totalSleepMin > 0 && it.day in strapByDay }
+        // The strap's session that overlaps the app's night most, so a nap is not shown as the night; the
+        // longest of the day when none overlaps.
+        val strapSess = strapSessions.groupBy { dayOf(it.endTs) }.mapValues { (day, l) ->
+            val night = appSess[day]
+            val overlapping = if (night == null) emptyList() else l.filter { overlap(it, night) > 0 }
+            if (overlapping.isNotEmpty()) overlapping.maxByOrNull { overlap(it, night!!) }!!
+            else l.maxByOrNull { it.endTs - it.effectiveStartTs }!!
+        }
+        // A day where the strap's sleep sessions all miss the app's night (the strap was off overnight and
+        // scored a daytime rest instead) is not a night both recorded.
+        val strapDays = strapSessions.groupBy { dayOf(it.endTs) }
+        fun bothWorn(day: String): Boolean {
+            val night = appSess[day] ?: return true
+            val sessions = strapDays[day] ?: return true
+            return sessions.any { overlap(it, night) > 0 }
+        }
+        return appRows.filter { it.totalSleepMin != null && it.totalSleepMin > 0 && it.day in strapByDay && bothWorn(it.day) }
             .sortedByDescending { it.day }
             .map { a ->
                 val w = strapByDay.getValue(a.day)
@@ -70,6 +86,9 @@ object TargetCompare {
                 )
             }
     }
+
+    private fun overlap(a: SleepSession, b: SleepSession): Long =
+        minOf(a.endTs, b.endTs) - maxOf(a.effectiveStartTs, b.effectiveStartTs)
 
     private fun side(r: DailyMetric, s: SleepSession?, hrv: Double?, rhr: Double?) = Side(
         sleepMin = r.totalSleepMin,
