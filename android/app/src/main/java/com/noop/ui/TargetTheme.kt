@@ -139,16 +139,21 @@ fun TargetTypeScale(content: @Composable () -> Unit) {
 val liquidSkyKeys: List<LiquidSkyStop> get() = if (Palette.isLight) targetSkyLight else targetSkyDark
 
 /**
- * Light theme: the header's title and buttons are fixed white, so the TOP of the sky keeps the dark-theme
- * blue, but the middle and horizon fade toward the pale canvas so the theme's dark ink (notes, greeting,
- * wordmark) that sits lower on the sky stays readable.
+ * Light theme: the dark-theme sky faded most of the way to the pale canvas, top included, with no stars,
+ * so every screen's title, subtitle and section labels (the theme's dark ink) read on it. The time-of-day
+ * tint survives as a hint of blue. Today's header follows the theme too ([targetHeaderInk], TargetLight.kt).
  */
 private val targetSkyLight: List<LiquidSkyStop> by lazy {
     fun mix(a: Color, b: Color, t: Float) = Color(
         a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f,
     )
     targetSkyDark.map {
-        it.copy(mid = mix(it.mid, TargetBrand.lightBlue, 0.55f), hor = mix(it.hor, TargetBrand.lightBlue, 0.9f))
+        it.copy(
+            top = mix(it.top, TargetBrand.lightBlue, 0.86f),
+            mid = mix(it.mid, TargetBrand.lightBlue, 0.92f),
+            hor = mix(it.hor, TargetBrand.lightBlue, 0.95f),
+            stars = 0.0,
+        )
     }
 }
 

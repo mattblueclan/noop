@@ -273,7 +273,7 @@ object LiquidRender {
                 ),
             )
         }
-        drawPath(outline, color = tubeTrack)
+        drawPath(outline, color = if (Palette.isLight) targetLightTubeTrack else tubeTrack) // fork: pale track in the light theme (TargetLight.kt)
         drawPath(outline, color = Color.White.copy(alpha = 0.07f), style = Stroke(width = 1f))
 
         clipPath(outline) {

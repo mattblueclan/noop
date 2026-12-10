@@ -178,6 +178,7 @@ internal fun SettingsToggleRow(
  */
 @Composable
 internal fun SettingsFormRow(label: String, control: @Composable () -> Unit) {
+    if (TARGET_FORM_ROW_WRAP) { TargetFormRow(label, control); return } // fork: label above a wide control (TargetLight.kt)
     Row(
         modifier = Modifier
             .fillMaxWidth()

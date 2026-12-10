@@ -100,8 +100,15 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   button is covered by the header's sync chip. The mark's pulse beats at the live heart rate and dims when no
   live HR arrives. `TodayScreen.kt` edits: a `brand` slot parameter on `LiquidTodayHeader` (3 lines), the
   call-site line, and the `if (!TARGET_BRAND_HEADER)` on the wordmark row.
-- **Screens checked on the phone (2026-12-05, dark theme):** Today, Trends, Sleep, Coach, More. Light theme
-  not checked yet.
+- **Screens checked on the phone (2026-12-05, dark theme):** Today, Trends, Sleep, Coach, More.
+- **Light theme (checked and fixed 2026-12-10, `ui/TargetLight.kt`):** the sky kept the dark theme's navy top, so
+  every screen's title, subtitle and section labels (dark ink in light mode) nearly vanished. `targetSkyLight` in
+  `TargetTheme.kt` now fades the whole sky, top included, most of the way to the pale canvas, with no stars, and
+  Today's header (wordmark, mark, date, sliders) uses `targetHeaderInk` (dark text in light, white in dark) instead
+  of fixed white. The Key Metrics bars had upstream's fixed near-black track; in light it's pale
+  (`targetLightTubeTrack`, one `// fork` line in `LiquidRender.kt`). Settings rows whose control is too wide put
+  the label on its own line above it (`TargetFormRow`, one `// fork` line in `SettingsComponents.kt`): Montserrat
+  had squeezed "Theme" and "Accent" into fragments in both themes. Matt uses dark; the phone was set back to Dark.
 - **Not done yet:** the accent picker still labels the
   default accent "Mint".
 
@@ -416,7 +423,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../ui/TargetLight.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`

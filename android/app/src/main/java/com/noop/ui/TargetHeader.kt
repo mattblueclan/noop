@@ -103,7 +103,7 @@ fun Modifier.targetPullUp(by: Dp): Modifier = layout { measurable, constraints -
 @Composable
 fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onEditMetrics: (() -> Unit)? = null, onCustomize: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
-    val skyShadow = Shadow(color = Color.Black.copy(alpha = 0.4f), offset = Offset(0f, 1f), blurRadius = 10f)
+    val skyShadow = Shadow(color = Color.Black.copy(alpha = if (Palette.isLight) 0f else 0.4f), offset = Offset(0f, 1f), blurRadius = 10f)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (pastDayTitle == null) {
@@ -113,14 +113,14 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onE
             if (pastDayTitle == null) {
                 TargetWordmark(
                     style = NoopType.number(26f, weight = FontWeight.Bold).copy(shadow = skyShadow),
-                    color = Color.White,
-                    accent = Color.White,
+                    color = targetHeaderInk,
+                    accent = if (Palette.isLight) Palette.accent else Color.White,
                 )
             } else {
                 Text(
                     pastDayTitle,
                     style = NoopType.number(28f, weight = FontWeight.Bold).copy(shadow = skyShadow),
-                    color = Color.White,
+                    color = targetHeaderInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -130,7 +130,7 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onE
             Text(
                 date,
                 style = NoopType.caption.copy(shadow = skyShadow.copy(blurRadius = 8f)),
-                color = Color.White.copy(alpha = 0.78f),
+                color = targetHeaderInk.copy(alpha = 0.78f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -144,7 +144,7 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onE
                     ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Tune, contentDescription = "Customise Today", tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Tune, contentDescription = "Customise Today", tint = targetHeaderInk.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.background(Palette.surfaceRaised)) {
                     DropdownMenuItem(
@@ -240,6 +240,6 @@ fun TargetLiveMark(vm: AppViewModel, size: Dp) {
         }
     }
     Box(Modifier.alpha(dim)) {
-        TargetMark(size = size, ringColor = Color.White, beat = beat)
+        TargetMark(size = size, ringColor = targetHeaderInk, beat = beat)
     }
 }
