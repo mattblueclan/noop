@@ -155,8 +155,7 @@ jobs:
               # Fork (Target): the build that installs OVER the app already on the phone (same app id, same key).
               printf -- '- **Android (Target, update this one)** — `Target-android-v%s.apk` (`com.mattblueclan.target.debug`) — installs **over** the Target app already on your phone and keeps its data.\n' "$NEW"
               printf -- '- **Android** — `NOOP-android-v%s.apk` (`com.noop.whoop.staging`) — installs **beside** the official app, with its own data.\n' "$NEW"
-              printf -- '- **macOS** — `NOOP-macos-v%s.zip` (unzip, then right-click → Open) — installs **beside** the official app; on first launch it copies any data the official app already has, leaving the original untouched.\n' "$NEW"
-              printf -- '- **iOS** — `NOOP-ios-unsigned-v%s.ipa` (AltStore / Sideloadly) — carries the **production** bundle id, so it **replaces** an installed official app and uses its data. Not a beside-install.\n' "$NEW"
+              # fork (Target): Android only, so no macOS / iOS download lines
             } >> "$BODY"
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
               --title "NOOP ${NEW}" --notes-file "$BODY"
@@ -210,6 +209,7 @@ jobs:
 
   macos:
     needs: bump
+    if: false   # fork (Target): Android only; the Swift apps are not built here
     runs-on: macos-15
     timeout-minutes: 40
     # Uploads the built .app zip to the release created by the `bump` job.
@@ -277,6 +277,7 @@ jobs:
 
   ios:
     needs: bump
+    if: false   # fork (Target): Android only; the Swift apps are not built here
     # iOS 26 Liquid Glass (glassEffect) needs the iOS 26 SDK → Xcode 26 → macos-26.
     runs-on: macos-26
     timeout-minutes: 40
@@ -332,6 +333,7 @@ jobs:
   # Best-effort: a missing manifest / IPA asset / push conflict WARNS and skips, never failing the release.
   altstore:
     needs: [bump, ios]
+    if: false   # fork (Target): Android only; the Swift apps are not built here
     runs-on: ubuntu-latest
     # Pushes the altstore-source.json update commit directly to main.
     permissions:

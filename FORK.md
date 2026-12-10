@@ -17,6 +17,12 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
     Do not use either.
 - **Target:** Android only, from Windows. Matt's phone is Android, so we build the Kotlin app in `android/`.
   The Swift/macOS/iOS code stays in the repo untouched so upstream merges stay clean.
+- **Rule: Android only (decided 2026-12-10).** Target will never need to run on iPhone or Mac. Every change,
+  addition, test and release covers only the Kotlin app in `android/`. AGENTS.md's cross-platform parity contract
+  (change Swift and Kotlin together, Swift oracles, `.noopbak` twins) is upstream's rule and does NOT apply to fork
+  work; don't edit, build or test the Swift side. Don't delete it either: it would conflict on every upstream merge.
+  The fork's release and testing-build workflows skip their macOS, iOS and AltStore jobs (`if: false`, `# fork`),
+  so a release is Android only and shows green when the APKs attach.
 - **Strap:** WHOOP 5.0 **MG**. Upstream status: live heart rate works, but recovery, strain and sleep are not
   decoded for 5.0/MG yet. Pick "WHOOP 5.0 / MG" before connecting. Pairing may knock the official WHOOP app off
   the strap.
@@ -97,7 +103,7 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
 - **Screens checked on the phone (2026-12-05, dark theme):** Today, Trends, Sleep, Coach, More. Light theme
   not checked yet.
 - **Not done yet:** the accent picker still labels the
-  default accent "Mint"; the iOS/macOS (Swift) side is untouched.
+  default accent "Mint".
 
 - **Profile photo adjust (2026-12-06):** `ui/TargetAvatarCrop.kt`. After picking a photo in Settings, a "Move and scale"
   screen shows it in a circle: drag to move it in any direction, pinch to zoom (1× to 5×, about the pinch point), Reset,
@@ -445,7 +451,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `adb exec-out run-as com.noop.whoop.debug cat databases/noop_whoop.db` (also `-wal` and `-shm`). Copy it to
   the scratchpad, query it read-only with Node's built-in `node:sqlite`, and delete the copy afterwards. It's
   Matt's health data: never commit it or leave it lying around.
-- **Cloud:** the `Testing build (fork)` workflow (`fork-testing-build.yml`, manual run) builds every platform
+- **Cloud:** the `Testing build (fork)` workflow (`fork-testing-build.yml`, manual run) builds the Android apps
   and publishes a rolling `testing-latest` prerelease on the fork's Releases page. The APK can be downloaded on
   the phone from there. Start it with `gh workflow run "Testing build (fork)" -R mattblueclan/noop --ref main`.
 - **Workflows on the fork** (GitHub settings, not in git). GitHub switched all workflows off on the fork; Matt
