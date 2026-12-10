@@ -718,6 +718,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _today = MutableStateFlow<DailyMetric?>(null)
     val today: StateFlow<DailyMetric?> = _today.asStateFlow()
+    fun targetResolveToday() { recentDays.value.takeIf { it.isNotEmpty() }?.let { _today.value = resolveTodayRow(it, logicalDayKeyNow(), java.time.LocalDate.now().toString()) } } // fork: re-pick today's row when the day rolls (TargetDayRoll.kt)
 
     /**
      * #849: Today's heavy history-wide reload guard. The Today screen runs a couple of expensive
