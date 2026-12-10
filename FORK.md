@@ -265,6 +265,9 @@ WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `
   but none covers at least an hour between midnight and 06:00; the ring reads "No WHOOP night" and the HRV tile falls
   back to the second app. Days with no strap sessions at all (the WHOOP export) are left alone. One `// fork` edit to
   `displayMetric` in `TodayScreen.kt`. A night-shift sleeper would trip it.
+  The Sleep ring follows the same rule (2026-12-09): on such a day a Sleep score from the strap is blanked ("No night
+  yet"), while a night from the second app (`sleep-hc`) still scores. One more `// fork` edit in the Rest score's
+  `LaunchedEffect`.
 - Tests: `android/app/src/test/java/com/noop/ui/TargetSourcesTest.kt`.
 
 ## Source priority (built 2026-12-09)

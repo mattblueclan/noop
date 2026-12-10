@@ -955,11 +955,10 @@ fun TodayScreen(
     // merges imported + computed sleep_performance (imported-wins), so an importer sees the export's
     // figure and a Bluetooth-only user sees the on-device composite. Null until loaded / no night yet.
     var restScoreForDay by remember { mutableStateOf<Double?>(null) }
-    LaunchedEffect(days, selectedDayKey, selectedDayOffset) {
+    LaunchedEffect(days, selectedDayKey, selectedDayOffset, targetNoNight) { // fork: targetNoNight
+        val targetRest = runCatching { viewModel.repo.resolvedSeries("sleep_performance", "my-whoop", "0000-00-00", "9999-99-99", strapDeviceId = viewModel.activeStrapId) }.getOrNull() // fork
         val byDay = runCatching {
-            viewModel.repo.resolvedSeries("sleep_performance", "my-whoop", "0000-00-00", "9999-99-99",
-                strapDeviceId = viewModel.activeStrapId)
-                .values.associate { it.first to it.second }
+            targetRest!!.values.associate { it.first to it.second } // fork: one read
         }.getOrDefault(emptyMap())
         // #977: the tail-fallback (latest scored night) is now freshness-gated. A live 5.0 whose sleep never
         // scores used to pin Rest to the weeks-old series tail forever while Charge advanced; if that tail is
@@ -969,6 +968,7 @@ fun TodayScreen(
         restScoreForDay = freshRestScore(
             todayValue = byDay[selectedDayKey], lastDay = latest?.key, lastValue = latest?.value,
             isTodaySelected = selectedDayOffset == 0 && !TARGET_NO_CARRY, today = selectedDayKey) // fork: no carry-over
+        if (targetNoNight && targetRest?.points?.lastOrNull { it.day == selectedDayKey }?.source != com.noop.data.TargetSleepSource.DEVICE_ID) restScoreForDay = null // fork: a daytime strap "night" is no Sleep score; an app night still is
     }
 
     // The Rest tile's SPARKLINE series (#614 follow-up). The Rest tile's NUMBER is the Rest composite
