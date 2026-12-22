@@ -140,6 +140,47 @@ object TargetLiftPlus {
 
     fun formatClock(sec: Long): String = "%d:%02d".format(sec / 60, sec % 60)
 
+    // MARK: - Set timing (Start / Stop)
+
+    /** A set's timed length (Start to Stop), or null for a set logged without timing. */
+    fun setSec(set: LiftSetEntity): Long? {
+        val s = set.startTs ?: return null
+        val e = set.endTs ?: return null
+        return (e - s).takeIf { it >= 0 }
+    }
+
+    /**
+     * Total time spent in sets this session ("Exercise" on the live strip): every timed set's length plus
+     * the set running now ([runningStartMs], null when none) up to [nowMs]. Untimed sets add nothing.
+     */
+    fun exerciseSec(sets: List<LiftSetEntity>, runningStartMs: Long?, nowMs: Long): Long {
+        val logged = sets.sumOf { setSec(it) ?: 0L }
+        val running = runningStartMs?.let { ((nowMs - it) / 1000L).coerceAtLeast(0) } ?: 0L
+        return logged + running
+    }
+
+    /** The set being timed now, kept in prefs so a relaunch mid-set picks the clock back up. */
+    data class RunningSet(val sessionId: String, val exercise: String, val setIndex: Int, val startMs: Long) {
+        fun encode() = listOf(sessionId, startMs.toString(), setIndex.toString(), exercise).joinToString("|")
+
+        companion object {
+            /** Exercise goes last, so a name containing "|" still decodes. */
+            fun decode(s: String?): RunningSet? {
+                val p = s?.split("|", limit = 4) ?: return null
+                if (p.size != 4) return null
+                val start = p[1].toLongOrNull() ?: return null
+                val idx = p[2].toIntOrNull() ?: return null
+                return RunningSet(p[0], p[3], idx, start)
+            }
+        }
+    }
+
+    private const val PREF_RUNNING = "target.runningSet"
+
+    fun runningSet(context: Context): RunningSet? = RunningSet.decode(NoopPrefs.of(context).getString(PREF_RUNNING, null))
+    fun saveRunningSet(context: Context, r: RunningSet?) =
+        NoopPrefs.of(context).edit().apply { if (r == null) remove(PREF_RUNNING) else putString(PREF_RUNNING, r.encode()) }.apply()
+
     // MARK: - Supersets
 
     private const val PREF_SUPERSETS = "target.supersets"

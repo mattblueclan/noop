@@ -395,10 +395,15 @@ with the normal Weightlifting workout, so Strain is unchanged.
 - **Matt's first real session (Chest, 2026-12-08) worked.** Since then a live exercise card folds to one line (tick,
   name, "3 sets · …") once every set is checked off; a tap opens it again, and finishing its last set folds it back
   (`ExerciseCard` in `TargetLiftSession.kt`).
-- **No per-set Start/Stop timer, on purpose.** Strain is heart rate over the whole session window, so set timing
-  doesn't change it; Foster's session load (Muscular load, and the optional lifting share of Strain) is validated on
-  the WHOLE session's minutes, rests included. WHOOP times sets for its accelerometer-based Muscular Load, which
-  Target doesn't have. Each logged set already keeps its completion time and the rest actually taken.
+- **Set Start / Stop (2026-12-22, Matt asked for it).** Each unlogged set has a **Start** button where the tick was;
+  it turns into a red **Stop** with the set's running clock, and Stop logs the set (typed or grey numbers), saves
+  its Start time in upstream's `liftSet.startTs`, and starts the rest timer. Start ends a rest countdown; only one
+  set runs at a time. A logged set shows a tick and its time (tap to undo). The set-number menu has "Log without
+  timing" (a set he forgot to start) and "Cancel timing". The live strip reads Time, **Exercise** (all timed sets plus
+  the running one, `TargetLiftPlus.exerciseSec`), Heart rate, Strain; Volume left it (still on the finish summary).
+  The running set survives a relaunch (pref `target.runningSet`). Rest taken is now measured to the next set's
+  Start. Timing is a record only: Strain and Muscular load are unchanged (Strain is heart rate over the whole
+  session; Foster's session load is validated on the whole session's minutes, rests included).
 
 The original plan:
 

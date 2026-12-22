@@ -101,4 +101,31 @@ class TargetLiftPlusTest {
         assertEquals(1.0, out[TargetExercises.Group.arms]!!, 1e-9)
         assertEquals(1.0, out[TargetExercises.Group.back]!!, 1e-9)
     }
+    // Set timing (Start / Stop)
+
+    private fun timed(start: Long?, end: Long?) =
+        LiftSetEntity("id", "d", "s", 0, "Push-up", null, null, 1, null, 10, null, false, startTs = start, endTs = end)
+
+    @Test fun setSecIsStartToStopAndNullWhenUntimed() {
+        assertEquals(45L, TargetLiftPlus.setSec(timed(1_000, 1_045)))
+        assertNull(TargetLiftPlus.setSec(timed(null, 1_045)))
+        assertNull(TargetLiftPlus.setSec(timed(1_000, null)))
+        assertNull(TargetLiftPlus.setSec(timed(1_050, 1_045)))
+    }
+
+    @Test fun exerciseSecAddsTimedSetsAndTheRunningOne() {
+        val sets = listOf(timed(1_000, 1_045), timed(null, 1_200), timed(1_300, 1_330))
+        assertEquals(75L, TargetLiftPlus.exerciseSec(sets, runningStartMs = null, nowMs = 0))
+        assertEquals(87L, TargetLiftPlus.exerciseSec(sets, runningStartMs = 2_000_000, nowMs = 2_012_900))
+        assertEquals(75L, TargetLiftPlus.exerciseSec(sets, runningStartMs = 2_000_000, nowMs = 1_999_000))
+        assertEquals(0L, TargetLiftPlus.exerciseSec(emptyList(), null, 0))
+    }
+
+    @Test fun runningSetRoundTripsEvenWithABarInTheName() {
+        val r = TargetLiftPlus.RunningSet("sess", "Curl | EZ bar", 3, 1_700_000_000_123)
+        assertEquals(r, TargetLiftPlus.RunningSet.decode(r.encode()))
+        assertNull(TargetLiftPlus.RunningSet.decode(null))
+        assertNull(TargetLiftPlus.RunningSet.decode("sess|x|3"))
+        assertNull(TargetLiftPlus.RunningSet.decode("sess|notanumber|3|Curl"))
+    }
 }
