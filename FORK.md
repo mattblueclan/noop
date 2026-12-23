@@ -292,8 +292,9 @@ WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `
   (Oura doesn't, so that term drops and the weights renormalize), and the day's Sleep score. Per-device baselines
   are the "common language": Oura and WHOOP measure HRV over different windows, so raw ms don't convert, but "how
   far from this device's normal" does (`TargetAppRecoveryTest` checks a 1.5× scaled device scores the same). Needs 4
-  earlier app nights; until then the ring reads "Oura · learning n/4". The ring and the Recovery tile say "Oura",
-  and the "Needs the strap" card goes. Overnight HRV per app is kept wake-day keyed (readings from 18:00 count
+  earlier app nights; until then the ring reads "Oura · learning n/4". The ring and the Recovery tile say "Oura".
+  The "Needs the strap" card is also hidden on any day the app recorded a real night (`TargetSources.appNight`: an
+  hour asleep between midnight and 06:00, the strap's own test), even with no Recovery yet. Overnight HRV per app is kept wake-day keyed (readings from 18:00 count
   toward the next day; `TargetHcBySource.nightKey`, `nhrv` in `target_hc_sources.json`), filled by the next Health
   Connect import (one `// fork` line in `HealthConnectImporter.kt`). Today only: not stored in day rows, so Trends,
   exports and the Recovery detail screen don't show it. `TodayScreen.kt`: `targetAppRecovery` state and its

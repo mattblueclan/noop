@@ -74,6 +74,22 @@ object TargetSources {
         return sessions.none { (s, e) -> minOf(e, nightEnd) - maxOf(s, midnight) >= NIGHT_MIN_OVERLAP_S }
     }
 
+    /**
+     * True when the second app (Oura) recorded a real night ending on [dayKey]: at least an hour asleep
+     * between midnight and 06:00, the same test [noOvernightSleep] applies to the strap. Today hides its
+     * "Needs the strap" card on such a day, since the night was tracked, just not by the strap.
+     */
+    suspend fun appNight(repo: WhoopRepository, dayKey: String?): Boolean {
+        if (dayKey == null) return false
+        val day = runCatching { java.time.LocalDate.parse(dayKey) }.getOrNull() ?: return false
+        val midnight = day.atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond()
+        val sessions = runCatching { repo.sleepSessionsForDevice(TargetSleepSource.DEVICE_ID, midnight - 2 * 86_400L, midnight + 86_400L) }
+            .getOrDefault(emptyList())
+            .filter { it.endTs in (midnight - 6 * 3_600L) until (midnight + 86_400L) }
+            .map { it.effectiveStartTs to it.endTs }
+        return sessions.isNotEmpty() && !noOvernightSleep(sessions, midnight)
+    }
+
     /** [noOvernightSleep] for [dayKey] from the strap's stored sessions (computed and exported). */
     suspend fun noOvernightSleep(repo: WhoopRepository, strapId: String?, dayKey: String?): Boolean {
         if (!TARGET_NEED_NIGHT || dayKey == null) return false

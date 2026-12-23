@@ -466,6 +466,7 @@ fun TodayScreen(
         if (selectedDayOffset == 0) today?.day ?: selectedDay.toString() else selectedDay.toString()
     }
     val historicalMetric = remember(days, selectedDayKey) { days.lastOrNull { it.day == selectedDayKey } }
+    val targetAppNight by androidx.compose.runtime.produceState(false, selectedDayKey, today, historicalMetric) { value = TargetSources.appNight(viewModel.repo, selectedDayKey) } // fork: the second app tracked the night (TargetSources.kt)
     val targetNoNight by androidx.compose.runtime.produceState(false, selectedDayKey, today?.recovery, historicalMetric?.recovery) { value = TargetSources.noOvernightSleep(viewModel.repo, viewModel.activeStrapId, selectedDayKey) } // fork: daytime "night" (TargetSources.kt)
     var targetAppRecovery by remember { mutableStateOf<com.noop.data.TargetAppRecovery.Result?>(null) } // fork: Recovery from the app's night (TargetAppRecovery.kt)
     val displayMetric = remember(today, historicalMetric, selectedDayOffset, targetNoNight, targetAppRecovery) {
@@ -1564,7 +1565,7 @@ fun TodayScreen(
                 ChargeLegacyRrGapNote()
             // #827: NeedsStrap ALWAYS shows (a today-blocking state, not a recurring nag), except behind
             // the #1505 note above, which names the SAME blank's actual cause rather than restating it.
-            } else if (selectedDayOffset == 0 && scoreState is ScoreState.NeedsStrap) {
+            } else if (selectedDayOffset == 0 && scoreState is ScoreState.NeedsStrap && !targetAppNight) { // fork: an Oura night was tracked (TargetSources.appNight)
                 ScoreStateNote(scoreState)
             }
             // The carried "Latest sleep · <date>" / "Last night · <date>" note. iOS has NOTHING in this slot,
