@@ -285,7 +285,20 @@ WHOOP's last detected bedtime (Saturday 22:19), so they held two days' totals. `
   once per redraw, so an app left open overnight still showed yesterday's date and a "Needs the strap" card in the morning.
   Today now re-reads it whenever the app comes to the front and every 30 s while visible, and re-picks today's row
   (`AppViewModel.targetResolveToday`, one `// fork` line; two `// fork` lines in `TodayScreen.kt`).
-- Tests: `android/app/src/test/java/com/noop/ui/TargetSourcesTest.kt`.
+- **Recovery from the Oura night** (2026-12-23, `data/TargetAppRecovery.kt`): on a day with no WHOOP Recovery
+  (no strap night, or `TARGET_NEED_NIGHT` blanked a daytime one) and a second app chosen in Source priority, Today
+  scores Recovery with upstream's formula (`RecoveryScorer.recovery`) from the app's figures: its overnight HRV
+  graded against a baseline built ONLY from that app's earlier nights, its resting HR the same way if it shares one
+  (Oura doesn't, so that term drops and the weights renormalize), and the day's Sleep score. Per-device baselines
+  are the "common language": Oura and WHOOP measure HRV over different windows, so raw ms don't convert, but "how
+  far from this device's normal" does (`TargetAppRecoveryTest` checks a 1.5× scaled device scores the same). Needs 4
+  earlier app nights; until then the ring reads "Oura · learning n/4". The ring and the Recovery tile say "Oura",
+  and the "Needs the strap" card goes. Overnight HRV per app is kept wake-day keyed (readings from 18:00 count
+  toward the next day; `TargetHcBySource.nightKey`, `nhrv` in `target_hc_sources.json`), filled by the next Health
+  Connect import (one `// fork` line in `HealthConnectImporter.kt`). Today only: not stored in day rows, so Trends,
+  exports and the Recovery detail screen don't show it. `TodayScreen.kt`: `targetAppRecovery` state and its
+  `LaunchedEffect`, `targetHeroSrc`, and the learning caption (all `// fork`).
+- Tests: `android/app/src/test/java/com/noop/ui/TargetSourcesTest.kt`, `.../data/TargetAppRecoveryTest.kt`.
 
 ## Source priority (built 2026-12-09)
 
@@ -428,7 +441,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../ui/TargetLight.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../ui/TargetLight.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, `android/.../data/TargetAppRecovery.kt`, `.../data/TargetAppRecoveryTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`

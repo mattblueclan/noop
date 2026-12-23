@@ -467,9 +467,11 @@ fun TodayScreen(
     }
     val historicalMetric = remember(days, selectedDayKey) { days.lastOrNull { it.day == selectedDayKey } }
     val targetNoNight by androidx.compose.runtime.produceState(false, selectedDayKey, today?.recovery, historicalMetric?.recovery) { value = TargetSources.noOvernightSleep(viewModel.repo, viewModel.activeStrapId, selectedDayKey) } // fork: daytime "night" (TargetSources.kt)
-    val displayMetric = remember(today, historicalMetric, selectedDayOffset, targetNoNight) {
+    var targetAppRecovery by remember { mutableStateOf<com.noop.data.TargetAppRecovery.Result?>(null) } // fork: Recovery from the app's night (TargetAppRecovery.kt)
+    val displayMetric = remember(today, historicalMetric, selectedDayOffset, targetNoNight, targetAppRecovery) {
         (if (selectedDayOffset == 0) today ?: historicalMetric else historicalMetric)
             ?.let { if (targetNoNight) it.copy(recovery = null, avgHrv = null, avgSdnn = null) else it } // fork
+            ?.let { m -> targetAppRecovery?.recovery?.takeIf { m.recovery == null }?.let { m.copy(recovery = it) } ?: m } // fork
     }
     val dayCycleMode = NoopPrefs.dayCycleMode(LocalContext.current)
     // Steps alone use the physiological sleep-onset cycle. Every other field stays on the dashboard's
@@ -971,6 +973,10 @@ fun TodayScreen(
             isTodaySelected = selectedDayOffset == 0 && !TARGET_NO_CARRY, today = selectedDayKey) // fork: no carry-over
         if (targetNoNight && targetRest?.points?.lastOrNull { it.day == selectedDayKey }?.source != com.noop.data.TargetSleepSource.DEVICE_ID) restScoreForDay = null // fork: a daytime strap "night" is no Sleep score; an app night still is
     }
+    LaunchedEffect(selectedDayKey, selectedDayOffset, restScoreForDay, targetNoNight, today?.recovery, historicalMetric?.recovery) { // fork: Recovery from the app's night (TargetAppRecovery.kt)
+        val strap = (if (selectedDayOffset == 0) today ?: historicalMetric else historicalMetric)?.recovery?.takeIf { !targetNoNight }
+        targetAppRecovery = if (strap != null) null else com.noop.data.TargetAppRecovery.forDay(context, selectedDayKey, restScoreForDay)
+    }
 
     // The Rest tile's SPARKLINE series (#614 follow-up). The Rest tile's NUMBER is the Rest composite
     // (0–100) from `sleep_performance` above, but its mini-graph used to plot raw sleep MINUTES
@@ -1001,6 +1007,7 @@ fun TodayScreen(
     // card-level badge names the sensor/import providers rather than where NOOP ran the math.
     var providerByMetric by remember { mutableStateOf<Map<String, ScoreInputProvider>>(emptyMap()) }
     var targetHeroSources by remember { mutableStateOf<Map<String, String>>(emptyMap()) } // fork: source id per hero score
+    val targetHeroSrc = if (targetAppRecovery?.recovery != null) targetHeroSources + ("recovery" to com.noop.data.TargetSleepSource.DEVICE_ID) else targetHeroSources // fork: an Oura Recovery is labelled with the app
     LaunchedEffect(days, selectedDayKey, viewModel.activeStrapId) {
         val resolved = mutableMapOf<String, ScoreInputProvider>()
         targetHeroSources = emptyMap() // fork
@@ -1726,7 +1733,7 @@ fun TodayScreen(
                                     effortScale = effortScale,
                                     liveTodayStrain = if (targetDayLift != null) effortForDay else if (selectedDayOffset == 0) liveTodayStrain else null, // fork: lifting in Strain
                                     heroSourceLabel = if (TARGET_HIDE_HERO_SOURCE) null else heroSourceLabel, // fork
-                                    targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSources, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay).let { m -> if (targetDayLift != null) m + ("strain" to (targetLiftCaption(m["strain"], targetHeartEffort, effortForDay, effortScale) ?: "")) else m } else emptyMap(), // fork
+                                    targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSrc, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay).let { m -> com.noop.data.TargetAppRecovery.learningCaption(context, targetAppRecovery, displayMetric?.recovery)?.let { m + ("recovery" to it) } ?: m }.let { m -> if (targetDayLift != null) m + ("strain" to (targetLiftCaption(m["strain"], targetHeartEffort, effortForDay, effortScale) ?: "")) else m } else emptyMap(), // fork
                                     onScoreInfo = openGuide,
                                     onChargeTap = { showChargeBreakdown = true },
                                     // #1164: today's Rest is provisional while the strap has banked records
@@ -1838,7 +1845,7 @@ fun TodayScreen(
                                     estimatedStepsForDay = stepsEstForDay,
                                     caloriesForDay = caloriesByDay[selectedDayKey],
                                     targetDayKey = selectedDayKey, // fork: Burned/Activity tiles
-                                    targetEnergy = targetEnergy, targetHeroSources = targetHeroSources, // fork: tile sources (TargetSources.kt)
+                                    targetEnergy = targetEnergy, targetHeroSources = targetHeroSrc, // fork: tile sources (TargetSources.kt)
                                     caloriesSpark = caloriesSpark,                    // #616: imported-first trend
                                     stepActivityClassForDay = stepActivityClassForDay,
                                     stepsEstimateCaption = stepsEstimateCaption(profileStore),
@@ -6201,7 +6208,7 @@ private fun MetricGrid(
 
     // Resolve the enabled tiles to their descriptors (keeping the metric for the tap mapping), dropping
     // any unknown key defensively.
-    val targetDescriptors = if (!TARGET_SOURCE_LABELS) descriptors else descriptors.mapValues { (k, v) -> if (v.source != null || v.value == NO_DATA) v else v.copy(source = when (k) { KeyMetric.CHARGE -> TargetSources.label(targetHeroSources["recovery"]); KeyMetric.EFFORT -> TargetSources.label(targetHeroSources["strain"]) ?: TargetSources.WHOOP; KeyMetric.REST -> TargetSources.label(targetHeroSources["sleep_performance"], LocalContext.current); KeyMetric.STEPS -> targetSteps?.source; KeyMetric.CALORIES -> targetEnergy?.total?.get(targetDayKey)?.source; KeyMetric.BODY_FAT -> TargetSources.HEALTH_CONNECT; KeyMetric.WEIGHT -> if (latestWeightKg != null) TargetSources.HEALTH_CONNECT else "Profile"; else -> TargetSources.WHOOP }) } // fork: tile sources
+    val targetDescriptors = if (!TARGET_SOURCE_LABELS) descriptors else descriptors.mapValues { (k, v) -> if (v.source != null || v.value == NO_DATA) v else v.copy(source = when (k) { KeyMetric.CHARGE -> TargetSources.label(targetHeroSources["recovery"], LocalContext.current); KeyMetric.EFFORT -> TargetSources.label(targetHeroSources["strain"]) ?: TargetSources.WHOOP; KeyMetric.REST -> TargetSources.label(targetHeroSources["sleep_performance"], LocalContext.current); KeyMetric.STEPS -> targetSteps?.source; KeyMetric.CALORIES -> targetEnergy?.total?.get(targetDayKey)?.source; KeyMetric.BODY_FAT -> TargetSources.HEALTH_CONNECT; KeyMetric.WEIGHT -> if (latestWeightKg != null) TargetSources.HEALTH_CONNECT else "Profile"; else -> TargetSources.WHOOP }) } // fork: tile sources
     val allTiles = enabledMetrics.mapNotNull { m -> targetDescriptors[m]?.let { m to it } } // fork: targetDescriptors
     // Tile tap -> its focused trend TIMELINE (the Sleep night-detail pattern), uniformly for every tile
     // with a windowed series: Recovery/Effort/Rest open their new trend details; the vitals +

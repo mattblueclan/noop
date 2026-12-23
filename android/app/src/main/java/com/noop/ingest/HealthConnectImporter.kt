@@ -462,6 +462,7 @@ object HealthConnectImporter {
                 b.hrvSum += r.heartRateVariabilityMillis
                 b.hrvCount += 1
                 targetHc.hrv(dayOf(r.time, r.zoneOffset), r.metadata.dataOrigin.packageName, r.heartRateVariabilityMillis) // fork
+                targetHc.nightHrv(com.noop.data.TargetHcBySource.nightKey(r.time, r.zoneOffset, zone), r.metadata.dataOrigin.packageName, r.heartRateVariabilityMillis) // fork: overnight HRV for app Recovery (TargetAppRecovery.kt)
             }
             // --- Sleep sessions -> per-day total sleep minutes, assigned to the WAKE day ---
             targetSleep.readOk = readSelected(SleepSessionRecord::class) { r -> // fork: readOk

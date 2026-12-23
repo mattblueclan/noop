@@ -29,6 +29,8 @@ object TargetHcBySource {
         val steps: Map<String, Long> = emptyMap(),
         val restingHr: Map<String, Double> = emptyMap(),
         val hrv: Map<String, Double> = emptyMap(),
+        /** Overnight HRV per app, keyed by WAKE day: readings from 18:00 count toward the next day ([nightKey]). */
+        val nightHrv: Map<String, Double> = emptyMap(),
     )
 
     /** A value and the app (package) that supplied it. */
@@ -39,6 +41,7 @@ object TargetHcBySource {
         private val steps = HashMap<String, HashMap<String, Long>>()
         private val rhr = HashMap<String, HashMap<String, DoubleArray>>()
         private val hrv = HashMap<String, HashMap<String, DoubleArray>>()
+        private val nightHrv = HashMap<String, HashMap<String, DoubleArray>>()
 
         fun steps(day: String, pkg: String, count: Long) {
             val m = steps.getOrPut(day) { HashMap() }
@@ -47,6 +50,7 @@ object TargetHcBySource {
 
         fun restingHr(day: String, pkg: String, bpm: Long) = add(rhr, day, pkg, bpm.toDouble())
         fun hrv(day: String, pkg: String, ms: Double) = add(hrv, day, pkg, ms)
+        fun nightHrv(wakeDay: String, pkg: String, ms: Double) = add(nightHrv, wakeDay, pkg, ms)
 
         private fun add(into: HashMap<String, HashMap<String, DoubleArray>>, day: String, pkg: String, v: Double) {
             val a = into.getOrPut(day) { HashMap() }.getOrPut(pkg) { DoubleArray(2) }
@@ -60,21 +64,33 @@ object TargetHcBySource {
             val newSteps = steps.mapValues { it.value.toMap() }
             val newRhr = avg(rhr)
             val newHrv = avg(hrv)
-            val days = stored.keys + newSteps.keys + newRhr.keys + newHrv.keys
+            val newNight = avg(nightHrv)
+            val days = stored.keys + newSteps.keys + newRhr.keys + newHrv.keys + newNight.keys
             return days.associateWith { d ->
                 val old = stored[d] ?: Day()
                 Day(
                     steps = if (steps.isEmpty()) old.steps else newSteps[d].orEmpty(),
                     restingHr = if (rhr.isEmpty()) old.restingHr else newRhr[d].orEmpty(),
                     hrv = if (hrv.isEmpty()) old.hrv else newHrv[d].orEmpty(),
+                    nightHrv = if (nightHrv.isEmpty()) old.nightHrv else newNight[d].orEmpty(),
                 )
-            }.filterValues { it.steps.isNotEmpty() || it.restingHr.isNotEmpty() || it.hrv.isNotEmpty() }
+            }.filterValues { it.steps.isNotEmpty() || it.restingHr.isNotEmpty() || it.hrv.isNotEmpty() || it.nightHrv.isNotEmpty() }
         }
 
         fun save(context: Context) {
-            if (steps.isEmpty() && rhr.isEmpty() && hrv.isEmpty()) return
+            if (steps.isEmpty() && rhr.isEmpty() && hrv.isEmpty() && nightHrv.isEmpty()) return
             runCatching { write(context, mergeInto(load(context))) }
         }
+    }
+
+    /**
+     * The wake day a reading belongs to: local time from 18:00 counts toward the next day, so a night's
+     * readings either side of midnight land on one key (the day the sleeper wakes up).
+     */
+    fun nightKey(instant: java.time.Instant, offset: java.time.ZoneOffset?, zone: java.time.ZoneId): String {
+        val local = if (offset != null) instant.atOffset(offset).toLocalDateTime() else instant.atZone(zone).toLocalDateTime()
+        val date = local.toLocalDate()
+        return (if (local.hour >= 18) date.plusDays(1) else date).toString()
     }
 
     // MARK: - picking
@@ -125,7 +141,8 @@ object TargetHcBySource {
             root.put(d, JSONObject()
                 .put("steps", JSONObject(v.steps as Map<*, *>))
                 .put("rhr", JSONObject(v.restingHr as Map<*, *>))
-                .put("hrv", JSONObject(v.hrv as Map<*, *>)))
+                .put("hrv", JSONObject(v.hrv as Map<*, *>))
+                .put("nhrv", JSONObject(v.nightHrv as Map<*, *>)))
         }
         return root.toString()
     }
@@ -137,7 +154,7 @@ object TargetHcBySource {
             val o = root.getJSONObject(d)
             fun longs(k: String): Map<String, Long> = o.optJSONObject(k)?.let { j -> j.keys().asSequence().associateWith { j.getLong(it) } }.orEmpty()
             fun doubles(k: String): Map<String, Double> = o.optJSONObject(k)?.let { j -> j.keys().asSequence().associateWith { j.getDouble(it) } }.orEmpty()
-            out[d] = Day(longs("steps"), doubles("rhr"), doubles("hrv"))
+            out[d] = Day(longs("steps"), doubles("rhr"), doubles("hrv"), doubles("nhrv"))
         }
         return out
     }
