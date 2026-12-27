@@ -26,8 +26,8 @@ android {
         applicationId = "com.mattblueclan.target" // fork: was com.noop.whoop (see FORK.md)
         minSdk = 26
         targetSdk = 34
-        versionCode = 566
-        versionName = "12.2.3"
+        versionCode = 567
+        versionName = "12.2.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
