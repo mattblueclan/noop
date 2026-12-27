@@ -1541,6 +1541,7 @@ fun TodayScreen(
         // of the confusion it described rather than less. It also drew as a full-width primary slab above the
         // scores, because the Start-beside-Add row it belongs to collapses to a single weighted child when
         // Today passes no Add. Starting stays on Workouts, the centre FAB and Live meanwhile.
+        if (TARGET_UPDATE_CARD && selectedDayOffset == 0) item { TargetUpdateCard() } // fork: in-app update (TargetUpdateCard.kt)
         activeWorkout?.let { w ->
             item {
                 WorkoutInProgressCard(workout = w, onReturn = onOpenActiveWorkout)

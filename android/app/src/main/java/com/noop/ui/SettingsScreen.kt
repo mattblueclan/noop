@@ -3921,6 +3921,7 @@ fun SettingsScreen(
                                     style = NoopType.subhead, color = Palette.textPrimary,
                                     modifier = Modifier.weight(1f),
                                 )
+                                if (TARGET_UPDATE_CARD) TargetInstallButton(avail.version, avail.url) else // fork: download + install in the app
                                 NoopButton(
                                     text = uiString(R.string.l10n_settings_screen_download_a479c9c3),
                                     leadingIcon = Icons.Filled.Download,

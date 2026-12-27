@@ -3,4 +3,6 @@
      shows the location prompt when both precise and approximate are requested. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Target (fork): in-app updates hand the downloaded APK to Android's installer (TargetUpdater.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>
