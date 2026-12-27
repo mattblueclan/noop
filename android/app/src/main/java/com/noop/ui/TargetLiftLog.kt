@@ -105,7 +105,7 @@ fun TargetWorkoutGrid(
     var busyWorkout by remember { mutableStateOf(false) }
 
     // Smart order (TargetSmartPick.rankRoutines): rotation, weekday, time of day, place, resting muscles.
-    var reasons by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var reasons by remember { mutableStateOf<Map<String, com.noop.data.TargetSmartPick.Pick>>(emptyMap()) }
     var tick by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(15 * 60_000L); tick++ } }
     val todayMetric by vm.today.collectAsStateWithLifecycle()
@@ -127,7 +127,7 @@ fun TargetWorkoutGrid(
                     lowRecovery = lowRecovery,
                 )
                 routines = ranked.map { it.first }
-                reasons = ranked.mapNotNull { (r, why) -> why?.let { r.id to it } }.toMap()
+                reasons = ranked.associate { (r, pick) -> r.id to pick }
             }
         }
     }
@@ -174,7 +174,7 @@ fun TargetWorkoutGrid(
         maxItemsInEachRow = 2,
     ) {
         topRoutines.forEach { r ->
-            QuickStartTile(r.name, Icons.Filled.FitnessCenter, live?.session?.programId == r.id, Modifier.weight(1f), caption = reasons[r.id]) {
+            QuickStartTile(r.name, Icons.Filled.FitnessCenter, live?.session?.programId == r.id, Modifier.weight(1f), caption = reasons[r.id]?.reason, detail = reasons[r.id]?.detail) {
                 startRoutine(r.id)
             }
         }

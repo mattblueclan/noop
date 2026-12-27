@@ -30,7 +30,9 @@ object TargetSmartPick {
 
     data class Place(val lat: Double, val lon: Double)
 
-    data class Pick(val name: String, val score: Double, val reason: String?)
+    /** [reason] is the tile's short line (at most about 12 characters, so it fits); [detail] is the longer
+     *  explanation shown while the tile is held. */
+    data class Pick(val name: String, val score: Double, val reason: String?, val detail: String? = null)
 
     /** One routine as the ranker sees it: its id, its sessions and the muscle groups it trains. */
     data class Routine(val id: String, val sessions: List<Event>, val muscles: Set<String>)
@@ -39,7 +41,9 @@ object TargetSmartPick {
     const val NEAR_M = 250.0
     private const val YEAR_S = 365L * 86_400L
 
-    enum class TimeOfDay(val label: String) { MORNING("mornings"), AFTERNOON("afternoons"), EVENING("evenings") }
+    enum class TimeOfDay(val label: String, val word: String) {
+        MORNING("Mornings", "morning"), AFTERNOON("Afternoons", "afternoon"), EVENING("Evenings", "evening")
+    }
 
     fun timeOfDay(hour: Int): TimeOfDay = when (hour) {
         in 4..10 -> TimeOfDay.MORNING
@@ -78,11 +82,28 @@ object TargetSmartPick {
         val bucket = timeOfDay(now.hour)
     }
 
-    private fun contextReason(c: Context): String? = when {
-        c.near >= 1 && c.place > 1.0 -> "Usually here"
-        c.dowCount >= 2 && c.dow >= 1.6 -> "Usually ${c.weekday.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}s"
-        c.todCount >= 3 && c.tod >= 1.4 -> "Usually ${c.bucket.label}"
+    private fun plural(n: Int, one: String) = if (n == 1) "1 $one" else "$n ${one}s"
+
+    /** The strongest context pattern as (short line, detail), or null. */
+    private fun contextReason(c: Context): Pair<String, String>? = when {
+        c.near >= 1 && c.place > 1.0 -> "Usually here" to "You've done this here ${plural(c.near, "time")} before."
+        c.dowCount >= 2 && c.dow >= 1.6 -> "Usually ${c.weekday.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}" to
+            "${c.dowCount} of your last ${plural(c.n, "session")} were on a ${c.weekday.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}."
+        c.todCount >= 3 && c.tod >= 1.4 -> c.bucket.label to
+            "${c.todCount} of your last ${plural(c.n, "session")} were in the ${c.bucket.word}."
         else -> null
+    }
+
+    /** "today", "yesterday", "on Tuesday" (within a week) or "12 days ago". */
+    internal fun lastDone(lastTs: Long, now: ZonedDateTime): String {
+        val last = Instant.ofEpochSecond(lastTs).atZone(now.zone).toLocalDate()
+        val days = java.time.temporal.ChronoUnit.DAYS.between(last, now.toLocalDate()).toInt()
+        return when {
+            days <= 0 -> "today"
+            days == 1 -> "yesterday"
+            days < 7 -> "on " + last.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+            else -> "$days days ago"
+        }
     }
 
     /**
@@ -95,7 +116,8 @@ object TargetSmartPick {
             val base = evs.sumOf { exp(-(nowS - it.ts) / 86_400.0 / 60.0) }
             val c = Context(evs, now, here)
             val justDone = if (evs.any { nowS - it.ts < 10 * 3_600L }) 0.4 else 1.0
-            Pick(name, base * c.dow * c.tod * c.place * justDone, contextReason(c))
+            val why = contextReason(c)
+            Pick(name, base * c.dow * c.tod * c.place * justDone, why?.first, why?.second)
         }.sortedByDescending { it.score }
     }
 
@@ -164,11 +186,20 @@ object TargetSmartPick {
             val due = dueFactor(since, gap)
             val overlap = if (r.muscles.isEmpty()) 0.0 else r.muscles.count { it in tired }.toDouble() / r.muscles.size
             val muscle = 1.0 - 0.7 * overlap
-            val reason = contextReason(c) ?: when {
-                evs.size >= 3 && since / gap in 0.9..3.0 -> if (since / gap > 1.5) "Overdue" else "Due (every ~${gap.toInt().coerceAtLeast(1)} days)"
+            val days = gap.toInt().coerceAtLeast(1)
+            val rotation = if (evs.size >= 2) "About every ${plural(days, "day")}; last done ${lastDone(evs.maxOf { it.ts }, now)}." else null
+            val dueLine = when {
+                evs.size >= 3 && since / gap in 0.9..1.5 -> "Due today"
+                evs.size >= 3 && since / gap in 1.5..3.0 -> "Overdue"
                 else -> null
             }
-            Pick(r.id, freq * due * c.dow * c.tod * c.place * muscle, if (overlap >= 0.5) null else reason)
+            val ctx = contextReason(c)
+            val reason = (ctx?.first ?: dueLine).takeIf { overlap < 0.5 }
+            val detail = listOfNotNull(
+                ctx?.second, rotation,
+                "Muscles it trains were worked in the last ${restS / 3_600} hours.".takeIf { overlap >= 0.5 },
+            ).joinToString(" ").ifEmpty { null }
+            Pick(r.id, freq * due * c.dow * c.tod * c.place * muscle, reason, detail)
         }.sortedByDescending { it.score }
     }
 

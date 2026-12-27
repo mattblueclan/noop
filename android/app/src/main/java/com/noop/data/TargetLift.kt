@@ -149,7 +149,7 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
 
     /**
      * Routines in smart order for Today's Start Workout grid (TargetSmartPick.rankRoutines): rotation,
-     * weekday, time of day, place, and muscles still resting. Returns each routine with its reason, if any.
+     * weekday, time of day, place, and muscles still resting. Returns each routine with its pick (score, short reason, detail).
      */
     suspend fun smartRoutines(
         deviceId: String,
@@ -157,7 +157,7 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
         here: TargetSmartPick.Place?,
         places: (List<TargetSmartPick.Event>) -> List<TargetSmartPick.Event> = { it },
         lowRecovery: Boolean = false,
-    ): List<Pair<LiftProgramRow, String?>> {
+    ): List<Pair<LiftProgramRow, TargetSmartPick.Pick>> {
         val routines = dao.programs(deviceId)
         if (routines.isEmpty()) return emptyList()
         val since = now.toEpochSecond() - 365L * 86_400L
@@ -170,8 +170,8 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
         )
         val byId = routines.associateBy { it.id }
         // Never-run routines keep the old order among themselves (most recently edited first).
-        return ranked.mapNotNull { p -> byId[p.name]?.let { it to p.reason } }
-            .sortedWith(compareByDescending<Pair<LiftProgramRow, String?>> { r -> ranked.first { it.name == r.first.id }.score }.thenByDescending { it.first.updatedAt })
+        return ranked.mapNotNull { p -> byId[p.name]?.let { it to p } }
+            .sortedWith(compareByDescending<Pair<LiftProgramRow, TargetSmartPick.Pick>> { it.second.score }.thenByDescending { it.first.updatedAt })
     }
 
     suspend fun routineLines(programId: String): List<TargetRoutineLine> =

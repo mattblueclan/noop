@@ -60,7 +60,7 @@ object TargetBout {
         }
         val start = Instant.ofEpochSecond(startSec).atZone(ZoneId.systemDefault())
         val ranked = TargetSmartPick.rankForBout(TargetPlaces.attach(events, places) { it.name }, start, endSec - startSec, here)
-            .mapNotNull { p -> TargetActivityCatalog.all.firstOrNull { it.name == p.name }?.let { QuickPick(it, p.reason, false) } }
+            .mapNotNull { p -> TargetActivityCatalog.all.firstOrNull { it.name == p.name }?.let { QuickPick(it, p.reason, false, p.detail) } }
         val starters = QuickStartKind.ACTIVITY.starters.mapNotNull { n -> TargetActivityCatalog.all.firstOrNull { it.name == n } }
             .filter(ok).map { QuickPick(it, null, false) }
         return (ranked + starters).distinctBy { it.sport.name }.take(CHOICES)
@@ -108,7 +108,7 @@ fun TargetBoutChoices(viewModel: AppViewModel, w: AutoWorkoutDetector.DetectedWo
             maxItemsInEachRow = 2,
         ) {
             picks.forEach { p ->
-                QuickStartTile(quickStartLabel(p.sport.name), quickStartIcon(p.sport.name), false, Modifier.weight(1f), caption = p.reason) { save(p.sport) }
+                QuickStartTile(quickStartLabel(p.sport.name), quickStartIcon(p.sport.name), false, Modifier.weight(1f), caption = p.reason, detail = p.detail) { save(p.sport) }
             }
             QuickStartTile("Other…", Icons.Filled.Search, false, Modifier.weight(1f)) { picking = true }
         }

@@ -4,6 +4,12 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -153,7 +159,7 @@ object QuickStartPrefs {
 }
 
 /** One tile of a smart grid: the sport, why it is suggested (null for a pin or no clear pattern). */
-data class QuickPick(val sport: Sport, val reason: String?, val pinned: Boolean)
+data class QuickPick(val sport: Sport, val reason: String?, val pinned: Boolean, val detail: String? = null)
 
 /**
  * The smart grids (2026-12-27): pinned favourites first (Edit), then the free tiles filled by
@@ -189,18 +195,19 @@ object TargetSmartGrid {
             .mapNotNull { n -> TargetActivityCatalog.all.firstOrNull { it.name.equals(n, ignoreCase = true) } }
             .filter { kind.accepts(it) }.take(QuickStartPrefs.MAX)
         val wanted = { s: Sport -> s.name != WorkoutSport.default.name && kind.accepts(s) && s.name !in hidden && pinned.none { it.name == s.name } }
-        val ranked: List<Pair<Sport, String?>> = if (smartOn(context)) {
+        val ranked: List<Pair<Sport, com.noop.data.TargetSmartPick.Pick?>> = if (smartOn(context)) {
             val events = workouts.mapNotNull { w ->
                 QuickStartPrefs.catalogueSport(w.sport)?.takeIf(wanted)?.let { com.noop.data.TargetSmartPick.Event(it.name, w.startTs) }
             }
             com.noop.data.TargetSmartPick.rankActivities(TargetPlaces.attach(events, places) { it.name }, now, here)
-                .mapNotNull { p -> TargetActivityCatalog.all.firstOrNull { it.name == p.name }?.let { it to p.reason } }
+                .mapNotNull { p -> TargetActivityCatalog.all.firstOrNull { it.name == p.name }?.let { it to p } }
         } else {
             QuickStartPrefs.suggested(workouts, kind, now.toEpochSecond()).filter(wanted).map { it to null }
         }
         val starters = kind.starters.mapNotNull { n -> TargetActivityCatalog.all.firstOrNull { it.name == n } }.filter(wanted).map { it to null }
         val fill = (ranked + starters).distinctBy { it.first.name }.take(QuickStartPrefs.MAX - pinned.size)
-        return pinned.map { QuickPick(it, null, true) } + fill.map { QuickPick(it.first, it.second, false) }
+        return pinned.map { QuickPick(it, null, true, "Pinned. Change it in Edit.") } +
+            fill.map { QuickPick(it.first, it.second?.reason, false, it.second?.detail) }
     }
 }
 
@@ -329,6 +336,7 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
                 highlighted = activeSport == sport.name,
                 modifier = Modifier.weight(1f),
                 caption = pick.reason,
+                detail = pick.detail,
                 onClick = { start(sport) },
             )
         }
@@ -353,6 +361,7 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun QuickStartTile(
     label: String,
@@ -360,15 +369,33 @@ internal fun QuickStartTile(
     highlighted: Boolean,
     modifier: Modifier = Modifier,
     caption: String? = null,
+    /** Shown in a small pop-up while the tile is held; the tile itself never changes size. */
+    detail: String? = null,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(Metrics.cornerSm)
+    var holding by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    if (holding && detail != null) TargetHoldPopup(detail)
     Row(
         modifier = modifier
             .heightIn(min = 56.dp) // room for a reason line, so every tile is the same height
             .background(if (highlighted) Palette.accent else Palette.surfaceRaised, shape)
             .border(1.dp, if (highlighted) Palette.accent else Palette.hairline, shape)
-            .clickable(onClickLabel = label, onClick = onClick)
+            // Watches the press without consuming it: the pop-up closes the moment the finger lifts.
+            .pointerInput(detail) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    do { val e = awaitPointerEvent(PointerEventPass.Initial) } while (e.changes.any { it.pressed })
+                    holding = false
+                }
+            }
+            .combinedClickable(
+                onClickLabel = label,
+                onLongClickLabel = if (detail != null) "Why this suggestion" else null,
+                onLongClick = if (detail != null) ({ haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); holding = true }) else null,
+                onClick = onClick,
+            )
             .padding(horizontal = Metrics.space10, vertical = Metrics.space10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -383,6 +410,40 @@ internal fun QuickStartTile(
                 Text(caption, style = NoopType.caption, color = if (highlighted) ink else Palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+/** The held tile's explanation: floats just above the tile (below it at the top of the screen). */
+@Composable
+private fun TargetHoldPopup(text: String) {
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+    val position = remember(margin) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ): androidx.compose.ui.unit.IntOffset {
+                val x = (anchorBounds.center.x - popupContentSize.width / 2)
+                    .coerceIn(margin, (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin))
+                val above = anchorBounds.top - popupContentSize.height - margin
+                val y = if (above >= margin) above else anchorBounds.bottom + margin
+                return androidx.compose.ui.unit.IntOffset(x, y)
+            }
+        }
+    }
+    androidx.compose.ui.window.Popup(popupPositionProvider = position, properties = androidx.compose.ui.window.PopupProperties(focusable = false)) {
+        Text(
+            text,
+            style = NoopType.subhead,
+            color = Palette.textPrimary,
+            modifier = Modifier
+                .widthIn(max = 280.dp)
+                .background(Palette.surfaceRaised, RoundedCornerShape(Metrics.cornerSm))
+                .border(1.dp, Palette.accent.copy(alpha = 0.5f), RoundedCornerShape(Metrics.cornerSm))
+                .padding(horizontal = Metrics.space12, vertical = Metrics.space10),
+        )
     }
 }
 

@@ -32,7 +32,7 @@ class TargetSmartPickTest {
             weekly("Pickleball", DayOfWeek.SATURDAY, 18, 12, now)
         val onMonday = TargetSmartPick.rankActivities(hist, now)
         assertEquals("Racquetball", onMonday.first().name)
-        assertEquals("Usually Mondays", onMonday.first().reason)
+        assertEquals("Usually Mon", onMonday.first().reason)
         val onTuesday = TargetSmartPick.rankActivities(hist, at(monday.plusDays(1), 17))
         assertEquals("Pickleball", onTuesday.first().name)
     }
@@ -43,7 +43,7 @@ class TargetSmartPickTest {
         val hist = days.map { ev("Tennis", it, 7) } + days.map { ev("Sauna", it, 20) }
         val morning = TargetSmartPick.rankActivities(hist, now)
         assertEquals("Tennis", morning.first().name)
-        assertEquals("Usually mornings", morning.first().reason)
+        assertEquals("Mornings", morning.first().reason)
         assertEquals("Sauna", TargetSmartPick.rankActivities(hist, at(monday, 20)).first().name)
     }
 
@@ -128,7 +128,7 @@ class TargetSmartPickTest {
             (1..30L).map { ev("Weightlifting", monday.minusDays(it), 19).copy(durSec = 60 * 60L) }
         val bout = TargetSmartPick.rankForBout(hist, at(saturday, 9), 75 * 60L)
         assertEquals("Padel", bout.first().name)
-        assertEquals("Usually Saturdays", bout.first().reason)
+        assertEquals("Usually Sat", bout.first().reason)
         assertEquals("Weightlifting", TargetSmartPick.rankActivities(hist, now).first().name)
     }
 
@@ -142,6 +142,38 @@ class TargetSmartPickTest {
     @Test fun boutIgnoresLaterSessions() {
         val hist = listOf(ev("Golf", monday.minusDays(5), 9), ev("Hiking", monday.plusDays(1), 9))
         assertEquals(listOf("Golf"), TargetSmartPick.rankForBout(hist, at(monday, 9), 3_600L).map { it.name })
+    }
+
+    @Test fun dueRoutineSaysSoShortlyAndExplainsWhenHeld() {
+        val now = at(monday, 17)
+        // Chest every 5 days, last done 5 days ago: due.
+        val chest = Routine("chest", (1..8L).map { ev("chest", monday.minusDays(5 * it), 12) }, setOf("Chest"))
+        val pick = TargetSmartPick.rankRoutines(listOf(chest), emptyMap(), now).single()
+        assertEquals("Due today", pick.reason)
+        assertTrue(pick.detail!!.contains("About every 5 days; last done on "))
+    }
+
+    @Test fun everyShortLineFitsATile() {
+        val weekdays = DayOfWeek.values().toList()
+        val lines = mutableSetOf<String?>()
+        for (d in weekdays) for (h in listOf(7, 13, 20)) {
+            val now = at(monday.plusDays(d.value.toLong() - 1), h)
+            val hist = weekly("Wednesday thing", d, h, 12, now, Place(40.0, -105.0))
+            lines += TargetSmartPick.rankActivities(hist, now).map { it.reason }
+            lines += TargetSmartPick.rankActivities(hist, now, Place(40.0, -105.0)).map { it.reason }
+            lines += TargetSmartPick.rankRoutines(listOf(Routine("r", hist, emptySet())), emptyMap(), now.plusWeeks(2)).map { it.reason }
+        }
+        lines += "Overdue"; lines += "Due today"
+        val long = lines.filterNotNull().filter { it.length > 12 }
+        assertTrue("too long for a tile: $long", long.isEmpty())
+    }
+
+    @Test fun lastDoneReadsNaturally() {
+        val now = at(monday, 12)
+        assertEquals("today", TargetSmartPick.lastDone(at(monday, 8).toEpochSecond(), now))
+        assertEquals("yesterday", TargetSmartPick.lastDone(at(monday.minusDays(1), 8).toEpochSecond(), now))
+        assertEquals("on Wednesday", TargetSmartPick.lastDone(at(monday.minusDays(5), 8).toEpochSecond(), now))
+        assertEquals("12 days ago", TargetSmartPick.lastDone(at(monday.minusDays(12), 8).toEpochSecond(), now))
     }
 
     @Test fun distanceIsMetres() {

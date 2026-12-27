@@ -241,11 +241,13 @@ Connect), WHOOP for activity.
   PINS up to 3 favourites (a list saved before this kept only its first entry, once: pref
   `target.quickStart.pinsV2`); every free tile is the most likely activity now: recency-weighted frequency over the
   last year × weekday × time of day (morning 4–10, afternoon 11–16, evening) × place, each a Laplace-smoothed ratio,
-  and ×0.4 for something done in the last 10 hours. A tile says why ("Usually Mondays", "Usually mornings",
-  "Usually here"). Re-ranked every 15 minutes while Today is open. Edit → "Smart suggestions" off restores the
+  and ×0.4 for something done in the last 10 hours. A tile says why in at most 12 characters ("Usually Mon", "Mornings",
+  "Usually here", "Due today", "Overdue"); holding a tile shows the full reason in a pop-up above it ("5 of your
+  last 12 sessions were on a Monday.", "About every 5 days; last done on Tuesday."), without changing the tile's size
+  (`Pick.detail`, `TargetHoldPopup` in `TargetQuickStart.kt`). Re-ranked every 15 minutes while Today is open. Edit → "Smart suggestions" off restores the
   most-logged order (`target.smartList`).
 - **Smart Start Workout (`TargetLiftStore.smartRoutines`):** routines rank by rotation (median gap between a
-  routine's sessions: just done → low, due → high, overdue → higher, 3× late → neutral; "Due (every ~7 days)",
+  routine's sessions: just done → low, due → high, overdue → higher, 3× late → neutral; "Due today",
   "Overdue"), weekday, time of day, place, and resting muscles: a routine whose main muscle groups were trained
   in the last 48 h (72 h when today's Recovery is under 34) drops by up to 70%. Muscles come from the exercise
   library. New DAO queries in `TargetLiftDao.kt`.
