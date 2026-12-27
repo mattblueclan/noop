@@ -31,6 +31,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -101,7 +105,16 @@ fun Modifier.targetPullUp(by: Dp): Modifier = layout { measurable, constraints -
  * Plugged into LiquidTodayHeader's `brand` slot from TodayScreen (two `// fork` lines there).
  */
 @Composable
-fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onEditMetrics: (() -> Unit)? = null, onCustomize: () -> Unit) {
+fun TargetHeaderTitle(
+    vm: AppViewModel,
+    pastDayTitle: String?,
+    date: String,
+    onEditMetrics: (() -> Unit)? = null,
+    /** How many days back the screen is (0 = today), and how to move: the ‹ › arrows and "Today" chip. */
+    dayOffset: Int = 0,
+    onDay: ((Int) -> Unit)? = null,
+    onCustomize: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     val skyShadow = Shadow(color = Color.Black.copy(alpha = if (Palette.isLight) 0f else 0.4f), offset = Offset(0f, 1f), blurRadius = 10f)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -123,10 +136,30 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onE
                     color = targetHeaderInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                // Back to today: shown only on a past day, so the way home is always one tap.
+                if (onDay != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(targetHeaderInk.copy(alpha = 0.16f))
+                            .clickable(onClickLabel = "Back to today") { onDay(0) }
+                            .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Today", style = NoopType.subhead, color = targetHeaderInk)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = targetHeaderInk, modifier = Modifier.size(16.dp))
+                    }
+                }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // ‹ date ›: the day arrows (the date itself opens the calendar, through the header's own tap).
+            if (onDay != null) DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", enabled = true) { onDay(dayOffset + 1) }
+            Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = targetHeaderInk.copy(alpha = 0.78f), modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 date,
                 style = NoopType.caption.copy(shadow = skyShadow.copy(blurRadius = 8f)),
@@ -135,6 +168,7 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onE
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
+            if (onDay != null) DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", enabled = dayOffset > 0) { onDay((dayOffset - 1).coerceAtLeast(0)) }
             Spacer(Modifier.width(8.dp))
             Box {
                 Box(
@@ -158,6 +192,17 @@ fun TargetHeaderTitle(vm: AppViewModel, pastDayTitle: String?, date: String, onE
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DayArrow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(28.dp).clip(CircleShape)
+            .clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = label, tint = targetHeaderInk.copy(alpha = if (enabled) 0.95f else 0.3f), modifier = Modifier.size(22.dp))
     }
 }
 

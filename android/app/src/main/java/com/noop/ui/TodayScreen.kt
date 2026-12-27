@@ -1460,7 +1460,7 @@ fun TodayScreen(
                 onOpenSettings = onOpenSettings,
                 onOpenDevices = onOpenDevices,
                 targetBell = { TargetBell(updateStore, onOpenUpdates) }, // fork
-                brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, humanDate, onEditMetrics = if (TARGET_JOIN_METRICS) ({ showMetricsEditor = true }) else null) { showLayoutEditor = true } }) else null, // fork
+                brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, humanDate, onEditMetrics = if (TARGET_JOIN_METRICS) ({ showMetricsEditor = true }) else null, dayOffset = selectedDayOffset, onDay = { selectedDayOffset = it }) { showLayoutEditor = true } }) else null, // fork
             )
             // WORDMARK (iOS LiquidWordmark parity): a subtle centred "N O O P" @ ~50% opacity, with a
             // tap easter egg. Still shares its row with the customization control, as #486 intended,

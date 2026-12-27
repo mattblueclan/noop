@@ -100,6 +100,10 @@ installs, merges upstream updates and pushes. The repo's shared guidance (from u
   button is covered by the header's sync chip. The mark's pulse beats at the live heart rate and dims when no
   live HR arrives. `TodayScreen.kt` edits: a `brand` slot parameter on `LiquidTodayHeader` (3 lines), the
   call-site line, and the `if (!TARGET_BRAND_HEADER)` on the wordmark row.
+- **Day arrows (2026-12-27):** the date line under the wordmark reads "‹ 📅 Sun, 27 Dec ›": ‹ goes a day back,
+  › a day forward (greyed on today); tapping the date still opens the calendar, and swiping still works. On a past
+  day a "Today ›" chip sits beside the day name. `TargetHeaderTitle` in `TargetHeader.kt`; `dayOffset` / `onDay`
+  passed from the one `TodayScreen.kt` call-site line (`// fork`).
 - **Screens checked on the phone (2026-12-05, dark theme):** Today, Trends, Sleep, Coach, More.
 - **Light theme (checked and fixed 2026-12-10, `ui/TargetLight.kt`):** the sky kept the dark theme's navy top, so
   every screen's title, subtitle and section labels (dark ink in light mode) nearly vanished. `targetSkyLight` in
