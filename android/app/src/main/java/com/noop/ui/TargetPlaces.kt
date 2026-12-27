@@ -62,14 +62,14 @@ object TargetPlaces {
 
     fun load(context: Context): List<Entry> = runCatching { decode(file(context).readText()) }.getOrDefault(emptyList())
 
-    /** Records where [key] starts now, if places are on. Runs in the background; a failure records nothing. */
-    fun record(context: Context, key: String) {
+    /** Records where [key] starts now (or at [ts], for a session named after it ended), if places are on. Runs in the background; a failure records nothing. */
+    fun record(context: Context, key: String, ts: Long = System.currentTimeMillis() / 1000) {
         if (!enabled(context)) return
         val app = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             val here = current(app) ?: return@launch
             synchronized(this@TargetPlaces) {
-                val list = load(app) + Entry(key, System.currentTimeMillis() / 1000, round(here.lat), round(here.lon))
+                val list = load(app) + Entry(key, ts, round(here.lat), round(here.lon))
                 runCatching { file(app).writeText(encode(list.takeLast(KEEP))) }
             }
         }

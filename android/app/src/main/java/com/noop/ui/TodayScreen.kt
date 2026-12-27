@@ -1269,7 +1269,8 @@ fun TodayScreen(
     // Old imports stay in history, but they do not fill the Today trend tiles.
     val window = rememberTrendWindow(days, selectedDay, keyMetricsWindowDays, spo2CandidateByDay)
 
-    LaunchedEffect(days) {
+    val targetWorkoutList by viewModel.workouts.collectAsStateWithLifecycle() // fork: reload the day's list after a save (e.g. from the workout card)
+    LaunchedEffect(days, targetWorkoutList) { // fork: was LaunchedEffect(days)
         // #849: this footer pass is the heavy one. It derives HR per imported workout from raw strap samples
         // (fillWorkoutHrFromStrap = potentially hundreds of raw-HR reads) and counts every workout / Apple /
         // Health-Connect row across ALL history. A bare Today re-mount (tab-away + return, or an Apple-Health

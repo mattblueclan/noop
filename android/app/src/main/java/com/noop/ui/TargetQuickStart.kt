@@ -392,7 +392,7 @@ internal fun QuickStartTile(
  * one you never do (from this list and the smart tiles), and "Hidden" shows them again to bring one back.
  */
 @Composable
-internal fun QuickStartPicker(kind: QuickStartKind, onDismiss: () -> Unit, onPick: (Sport) -> Unit) {
+internal fun QuickStartPicker(kind: QuickStartKind?, onDismiss: () -> Unit, onPick: (Sport) -> Unit) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var revision by remember { mutableStateOf(0) }
@@ -400,14 +400,14 @@ internal fun QuickStartPicker(kind: QuickStartKind, onDismiss: () -> Unit, onPic
     var adding by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
     val hidden = remember(revision) { TargetActivityCatalog.hidden(context) }
-    val ofKind = remember(revision) { TargetActivityCatalog.load(context); TargetActivityCatalog.all.filter { kind.accepts(it) } }
+    val ofKind = remember(revision) { TargetActivityCatalog.load(context); TargetActivityCatalog.all.filter { kind?.accepts(it) ?: (it.name != WorkoutSport.default.name) } }
     val all = ofKind.filter { it.name.contains(query.trim(), ignoreCase = true) && (it.name in hidden) == showHidden }
     val exact = query.isNotBlank() && ofKind.any { it.name.equals(query.trim(), ignoreCase = true) }
     val scroll = rememberScrollState()
     val singular = if (kind == QuickStartKind.WORKOUT) "workout" else "activity"
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (showHidden) "Hidden ${kind.noun}" else kind.title) },
+        title = { Text(if (showHidden) "Hidden ${kind?.noun ?: "activities"}" else kind?.title ?: "What was it?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
                 OutlinedTextField(

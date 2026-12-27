@@ -121,6 +121,29 @@ class TargetSmartPickTest {
         assertEquals(listOf("used", "new"), TargetSmartPick.rankRoutines(listOf(fresh, used), emptyMap(), now).map { it.name })
     }
 
+    @Test fun boutIsJudgedAtItsOwnTimeNotNow() {
+        val saturday = monday.minusDays(2)
+        val now = at(monday, 20) // asked on Monday evening about Saturday morning
+        val hist = weekly("Padel", DayOfWeek.SATURDAY, 9, 10, at(saturday, 8)).map { it.copy(durSec = 90 * 60L) } +
+            (1..30L).map { ev("Weightlifting", monday.minusDays(it), 19).copy(durSec = 60 * 60L) }
+        val bout = TargetSmartPick.rankForBout(hist, at(saturday, 9), 75 * 60L)
+        assertEquals("Padel", bout.first().name)
+        assertEquals("Usually Saturdays", bout.first().reason)
+        assertEquals("Weightlifting", TargetSmartPick.rankActivities(hist, now).first().name)
+    }
+
+    @Test fun boutLengthPullsTowardTheUsualDuration() {
+        val days = (1..20L).map { monday.minusDays(it) }
+        val hist = days.map { ev("Sauna", it, 18).copy(durSec = 20 * 60L) } + days.map { ev("Tennis", it, 18).copy(durSec = 90 * 60L) }
+        assertEquals("Tennis", TargetSmartPick.rankForBout(hist, at(monday, 18), 85 * 60L).first().name)
+        assertEquals("Sauna", TargetSmartPick.rankForBout(hist, at(monday, 18), 22 * 60L).first().name)
+    }
+
+    @Test fun boutIgnoresLaterSessions() {
+        val hist = listOf(ev("Golf", monday.minusDays(5), 9), ev("Hiking", monday.plusDays(1), 9))
+        assertEquals(listOf("Golf"), TargetSmartPick.rankForBout(hist, at(monday, 9), 3_600L).map { it.name })
+    }
+
     @Test fun distanceIsMetres() {
         val d = TargetSmartPick.distanceM(Place(40.0, -105.0), 40.001, -105.0)
         assertEquals(111.2, d, 1.0)

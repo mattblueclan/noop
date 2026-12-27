@@ -198,10 +198,13 @@ fun AutoWorkoutNudgeCard(
                 }
             }
             Text(
-                prompt,
+                if (TARGET_SMART_BOUT) prompt.removeSuffix(" Save it?") + " What was it?" else prompt, // fork
                 style = NoopType.footnote,
                 color = Palette.textSecondary,
             )
+            if (TARGET_SMART_BOUT) TargetBoutChoices(viewModel, w, onSaved = { handledThisSession = true; candidate = null }) { // fork: TargetBoutNudge.kt
+                AutoWorkoutPrefs.dismiss(context, w); handledThisSession = true; candidate = null
+            } else // fork
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

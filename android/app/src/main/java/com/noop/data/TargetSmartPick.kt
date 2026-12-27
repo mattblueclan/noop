@@ -26,7 +26,7 @@ import kotlin.math.sqrt
 object TargetSmartPick {
 
     /** One past session: what, when (epoch seconds), and where, when that was recorded. */
-    data class Event(val name: String, val ts: Long, val lat: Double? = null, val lon: Double? = null)
+    data class Event(val name: String, val ts: Long, val lat: Double? = null, val lon: Double? = null, val durSec: Long? = null)
 
     data class Place(val lat: Double, val lon: Double)
 
@@ -96,6 +96,26 @@ object TargetSmartPick {
             val c = Context(evs, now, here)
             val justDone = if (evs.any { nowS - it.ts < 10 * 3_600L }) 0.4 else 1.0
             Pick(name, base * c.dow * c.tod * c.place * justDone, contextReason(c))
+        }.sortedByDescending { it.score }
+    }
+
+    /**
+     * What a past bout of heart rate most likely was (the "Looks like a workout" card): the same ranking as
+     * [rankActivities] but judged at the bout's own [start] (weekday, time of day) rather than now, with a
+     * light pull toward sports whose usual length is close to [durationSec]. [here] only when the bout just
+     * ended, since that is the only time the phone's place says where it happened. Only sessions that
+     * started before the bout count.
+     */
+    fun rankForBout(events: List<Event>, start: ZonedDateTime, durationSec: Long, here: Place? = null): List<Pick> {
+        val startS = start.toEpochSecond()
+        val prior = events.filter { it.ts < startS - 600L }
+        return rankActivities(prior, start, here).map { p ->
+            val lengths = prior.filter { it.name == p.name }.mapNotNull { it.durSec?.takeIf { d -> d > 0 } }.sorted()
+            val factor = if (lengths.isEmpty() || durationSec <= 0) 1.0 else {
+                val typical = lengths[lengths.size / 2].toDouble()
+                0.5 + 0.5 * exp(-kotlin.math.abs(kotlin.math.ln(durationSec / typical)))
+            }
+            p.copy(score = p.score * factor)
         }.sortedByDescending { it.score }
     }
 
