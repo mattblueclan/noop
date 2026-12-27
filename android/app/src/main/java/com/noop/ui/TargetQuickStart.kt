@@ -21,6 +21,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -72,7 +76,8 @@ enum class QuickStartKind(val key: String, val title: String, val noun: String, 
     WORKOUT("target.quickStartWorkouts", "Start Workout…", "workouts",
         listOf("Strength", "Running", "Walking", "Cycling", "Yoga", "HIIT"));
 
-    fun accepts(sport: Sport): Boolean = (sport.name in WORKOUT_NAMES) == (this == WORKOUT)
+    fun accepts(sport: Sport): Boolean =
+        (sport.name in WORKOUT_NAMES || sport.name in TargetActivityCatalog.customWorkouts) == (this == WORKOUT)
 
     companion object {
         /** Catalogue sports that count as workouts; every other sport is an activity. */
@@ -113,8 +118,8 @@ object QuickStartPrefs {
     /** Map a stored workout's sport label onto a catalogue sport, or null if it has none. */
     fun catalogueSport(label: String): Sport? {
         val k = key(WorkoutEditing.displaySport(label))
-        val name = ALIASES[k] ?: return WorkoutSport.all.firstOrNull { key(it.name) == k }
-        return WorkoutSport.all.firstOrNull { it.name == name }
+        val name = ALIASES[k] ?: return TargetActivityCatalog.all.firstOrNull { key(it.name) == k }
+        return TargetActivityCatalog.all.firstOrNull { it.name == name }
     }
 
     /** Most-logged catalogue sports of [kind] over the last year, most frequent first. "Other" never counts. */
@@ -147,6 +152,58 @@ object QuickStartPrefs {
     }
 }
 
+/** One tile of a smart grid: the sport, why it is suggested (null for a pin or no clear pattern). */
+data class QuickPick(val sport: Sport, val reason: String?, val pinned: Boolean)
+
+/**
+ * The smart grids (2026-12-27): pinned favourites first (Edit), then the free tiles filled by
+ * [com.noop.data.TargetSmartPick.rankActivities] from your history, the time, and (if on) the place.
+ */
+object TargetSmartGrid {
+    /** Smart suggestions on (default) or the old most-logged order. */
+    const val PREF_SMART = "target.smartList"
+    private const val PREF_PINS_V2 = "target.quickStart.pinsV2"
+
+    fun smartOn(context: Context): Boolean = NoopPrefs.of(context).getBoolean(PREF_SMART, true)
+
+    /** The pinned names. Once, a list saved before pins existed keeps only its first entry pinned. */
+    fun pins(context: Context, kind: QuickStartKind): List<String> {
+        val prefs = NoopPrefs.of(context)
+        if (kind == QuickStartKind.ACTIVITY && !prefs.getBoolean(PREF_PINS_V2, false)) {
+            QuickStartPrefs.saved(context, kind)?.let { QuickStartPrefs.save(context, kind, it.take(1)) }
+            prefs.edit().putBoolean(PREF_PINS_V2, true).apply()
+        }
+        return QuickStartPrefs.saved(context, kind).orEmpty()
+    }
+
+    fun picks(
+        context: Context,
+        workouts: List<WorkoutRow>,
+        kind: QuickStartKind,
+        here: com.noop.data.TargetSmartPick.Place?,
+        places: List<TargetPlaces.Entry>,
+        now: java.time.ZonedDateTime = java.time.ZonedDateTime.now(),
+    ): List<QuickPick> {
+        val hidden = TargetActivityCatalog.hidden(context)
+        val pinned = pins(context, kind)
+            .mapNotNull { n -> TargetActivityCatalog.all.firstOrNull { it.name.equals(n, ignoreCase = true) } }
+            .filter { kind.accepts(it) }.take(QuickStartPrefs.MAX)
+        val wanted = { s: Sport -> s.name != WorkoutSport.default.name && kind.accepts(s) && s.name !in hidden && pinned.none { it.name == s.name } }
+        val ranked: List<Pair<Sport, String?>> = if (smartOn(context)) {
+            val events = workouts.mapNotNull { w ->
+                QuickStartPrefs.catalogueSport(w.sport)?.takeIf(wanted)?.let { com.noop.data.TargetSmartPick.Event(it.name, w.startTs) }
+            }
+            com.noop.data.TargetSmartPick.rankActivities(TargetPlaces.attach(events, places) { it.name }, now, here)
+                .mapNotNull { p -> TargetActivityCatalog.all.firstOrNull { it.name == p.name }?.let { it to p.reason } }
+        } else {
+            QuickStartPrefs.suggested(workouts, kind, now.toEpochSecond()).filter(wanted).map { it to null }
+        }
+        val starters = kind.starters.mapNotNull { n -> TargetActivityCatalog.all.firstOrNull { it.name == n } }.filter(wanted).map { it to null }
+        val fill = (ranked + starters).distinctBy { it.first.name }.take(QuickStartPrefs.MAX - pinned.size)
+        return pinned.map { QuickPick(it, null, true) } + fill.map { QuickPick(it.first, it.second, false) }
+    }
+}
+
 /** Glyphs for Target's added activities, which the shared sport icon map doesn't know. */
 internal fun quickStartIcon(name: String): ImageVector = when (name) {
     "Sauna" -> Icons.Filled.Whatshot
@@ -167,6 +224,7 @@ fun TargetQuickStart(vm: AppViewModel) {
     val workouts by vm.workouts.collectAsStateWithLifecycle()
     val active by vm.activeWorkout.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (vm.workouts.value.isEmpty()) vm.loadWorkouts() }
+    remember { TargetActivityCatalog.load(context) }
 
     var showLive by remember { mutableStateOf(false) }
     var showLift by remember { mutableStateOf(false) }
@@ -182,6 +240,7 @@ fun TargetQuickStart(vm: AppViewModel) {
     fun start(sport: Sport) {
         if (active != null) { if (liftLive != null) showLift = true else showLive = true; return }
         RecentSportsPrefs.record(context, sport.name)
+        TargetPlaces.record(context, sport.name)
         if (sport.isDistanceSport) {
             pendingGps = sport
             startWithGps()
@@ -225,7 +284,17 @@ fun TargetQuickStart(vm: AppViewModel) {
 private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, activeSport: String?, start: (Sport) -> Unit) {
     val context = LocalContext.current
     var revision by remember { mutableStateOf(0) }
-    val sports = remember(workouts, revision) { QuickStartPrefs.resolve(context, workouts, kind) }
+    val here by androidx.compose.runtime.produceState<com.noop.data.TargetSmartPick.Place?>(null, revision) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TargetPlaces.current(context) }
+    }
+    val places by androidx.compose.runtime.produceState(emptyList<TargetPlaces.Entry>(), revision) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TargetPlaces.load(context) }
+    }
+    // Re-ranked every 15 minutes while Today is open, so the time of day stays current.
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(15 * 60_000L); tick++ } }
+    val picks = remember(workouts, revision, here, places, tick) { TargetSmartGrid.picks(context, workouts, kind, here, places) }
+    val sports = picks.map { it.sport }
     var editing by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
 
@@ -252,12 +321,14 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
         verticalArrangement = Arrangement.spacedBy(Metrics.space8),
         maxItemsInEachRow = 2,
     ) {
-        sports.forEach { sport ->
+        picks.forEach { pick ->
+            val sport = pick.sport
             QuickStartTile(
                 label = quickStartLabel(sport.name),
                 icon = quickStartIcon(sport.name),
                 highlighted = activeSport == sport.name,
                 modifier = Modifier.weight(1f),
+                caption = pick.reason,
                 onClick = { start(sport) },
             )
         }
@@ -266,12 +337,12 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
         QuickStartTile("Select…", Icons.Filled.Search, false, Modifier.weight(1f)) { picking = true }
     }
     if (picking) {
-        QuickStartPicker(kind, onDismiss = { picking = false }, onPick = { picking = false; start(it) })
+        QuickStartPicker(kind, onDismiss = { picking = false; revision++ }, onPick = { picking = false; revision++; start(it) })
     }
     if (editing) {
         QuickStartEditor(
             kind = kind,
-            initial = sports.map { it.name },
+            initial = picks.filter { it.pinned }.map { it.sport.name },
             onDismiss = { editing = false },
             onSave = { names ->
                 QuickStartPrefs.save(context, kind, names)
@@ -288,12 +359,13 @@ internal fun QuickStartTile(
     icon: ImageVector,
     highlighted: Boolean,
     modifier: Modifier = Modifier,
+    caption: String? = null,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(Metrics.cornerSm)
     Row(
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .heightIn(min = 56.dp) // room for a reason line, so every tile is the same height
             .background(if (highlighted) Palette.accent else Palette.surfaceRaised, shape)
             .border(1.dp, if (highlighted) Palette.accent else Palette.hairline, shape)
             .clickable(onClickLabel = label, onClick = onClick)
@@ -305,19 +377,37 @@ internal fun QuickStartTile(
         Spacer(Modifier.width(Metrics.space8))
         // A single long word ("Weightlifting") would otherwise break mid-word on a half-width tile.
         val longWord = label.split(' ').any { it.length > 11 }
-        Text(label, style = if (longWord) NoopType.subhead else NoopType.body, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column {
+            Text(label, style = if (longWord) NoopType.subhead else NoopType.body, color = ink, maxLines = if (caption != null) 1 else 2, overflow = TextOverflow.Ellipsis)
+            if (caption != null) {
+                Text(caption, style = NoopType.caption, color = if (highlighted) ink else Palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
-/** The "Select…" tile's list: every sport of [kind], searchable; a tap starts that one. */
+/**
+ * The "Select…" tile's list: every sport of [kind], searchable; a tap starts that one. Also where the list
+ * is edited: "Add your own" (or "Add "…"" for a search with no match) creates an activity, the eye hides
+ * one you never do (from this list and the smart tiles), and "Hidden" shows them again to bring one back.
+ */
 @Composable
 internal fun QuickStartPicker(kind: QuickStartKind, onDismiss: () -> Unit, onPick: (Sport) -> Unit) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
-    val all = WorkoutSport.all.filter { kind.accepts(it) && it.name.contains(query, ignoreCase = true) }
+    var revision by remember { mutableStateOf(0) }
+    var showHidden by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    val hidden = remember(revision) { TargetActivityCatalog.hidden(context) }
+    val ofKind = remember(revision) { TargetActivityCatalog.load(context); TargetActivityCatalog.all.filter { kind.accepts(it) } }
+    val all = ofKind.filter { it.name.contains(query.trim(), ignoreCase = true) && (it.name in hidden) == showHidden }
+    val exact = query.isNotBlank() && ofKind.any { it.name.equals(query.trim(), ignoreCase = true) }
     val scroll = rememberScrollState()
+    val singular = if (kind == QuickStartKind.WORKOUT) "workout" else "activity"
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(kind.title) },
+        title = { Text(if (showHidden) "Hidden ${kind.noun}" else kind.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
                 OutlinedTextField(
@@ -325,30 +415,101 @@ internal fun QuickStartPicker(kind: QuickStartKind, onDismiss: () -> Unit, onPic
                     label = { Text("Search") }, modifier = Modifier.fillMaxWidth(),
                 )
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(scroll)) {
+                    if (!showHidden && !exact) {
+                        val label = if (query.isBlank()) "Add your own $singular" else "Add \"${query.trim()}\""
+                        PickerRow(Icons.Filled.Add, label, Palette.accent, onClick = { adding = query.trim() })
+                    }
                     all.forEach { sport ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onPick(sport) }.padding(vertical = Metrics.space10),
+                            modifier = Modifier.fillMaxWidth().clickable { if (!showHidden) onPick(sport) }.padding(vertical = Metrics.space6),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(quickStartIcon(sport.name), contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(Metrics.space12))
-                            Text(sport.name, style = NoopType.body, color = Palette.textPrimary)
+                            Text(sport.name, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                            if (TargetActivityCatalog.isCustom(sport.name)) {
+                                androidx.compose.material3.IconButton(onClick = { removing = sport.name }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete ${sport.name}", tint = Palette.textSecondary, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            androidx.compose.material3.IconButton(onClick = {
+                                TargetActivityCatalog.setHidden(context, sport.name, !showHidden); revision++
+                            }) {
+                                Icon(
+                                    if (showHidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                    contentDescription = if (showHidden) "Show ${sport.name}" else "Hide ${sport.name}",
+                                    tint = Palette.textSecondary, modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
+                    }
+                    if (showHidden && all.isEmpty()) {
+                        Text("Nothing hidden.", style = NoopType.subhead, color = Palette.textSecondary, modifier = Modifier.padding(vertical = Metrics.space10))
                     }
                 }
             }
         },
-        confirmButton = {},
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {
+            val n = ofKind.count { it.name in hidden }
+            if (showHidden || n > 0) {
+                TextButton(onClick = { showHidden = !showHidden }) { Text(if (showHidden) "Back" else "Hidden ($n)") }
+            }
+        },
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Close") } },
     )
+    adding?.let { start ->
+        var name by remember(start) { mutableStateOf(start) }
+        AlertDialog(
+            onDismissRequest = { adding = null },
+            title = { Text("New $singular") },
+            text = {
+                OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = {
+                Button(enabled = name.isNotBlank(), onClick = {
+                    TargetActivityCatalog.addCustom(context, name, kind == QuickStartKind.WORKOUT)
+                    adding = null; query = ""; revision++
+                }) { Text("Add") }
+            },
+            dismissButton = { OutlinedButton(onClick = { adding = null }) { Text("Cancel") } },
+        )
+    }
+    removing?.let { name ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Delete \"$name\"?") },
+            text = { Text("It leaves this list. Sessions you already logged keep the name.") },
+            confirmButton = { Button(onClick = { TargetActivityCatalog.removeCustom(context, name); removing = null; revision++ }) { Text("Delete") } },
+            dismissButton = { OutlinedButton(onClick = { removing = null }) { Text("Cancel") } },
+        )
+    }
 }
 
-/** Pick and order the grid's activities: checked ones show, in the order they were checked. */
+@Composable
+private fun PickerRow(icon: ImageVector, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Metrics.space10),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(Metrics.space12))
+        Text(label, style = NoopType.body, color = tint)
+    }
+}
+
+/**
+ * Edit a grid: pin up to [QuickStartPrefs.MAX] favourites (they always show, in the order picked); any
+ * free tile is filled by smart suggestions. Also the two switches: smart suggestions, and using location.
+ */
 @Composable
 private fun QuickStartEditor(kind: QuickStartKind, initial: List<String>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
+    val context = LocalContext.current
     val chosen = remember { mutableStateListOf<String>().apply { addAll(initial) } }
     var query by remember { mutableStateOf("") }
-    val all = WorkoutSport.all.filter { kind.accepts(it) && it.name.contains(query, ignoreCase = true) }
+    var smart by remember { mutableStateOf(TargetSmartGrid.smartOn(context)) }
+    var place by remember { mutableStateOf(TargetPlaces.enabled(context)) }
+    val askLocation = rememberRequestApproxLocation { granted -> place = granted }
+    val all = TargetActivityCatalog.all.filter { kind.accepts(it) && it.name.contains(query, ignoreCase = true) }
     val scroll = rememberScrollState()
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -356,14 +517,19 @@ private fun QuickStartEditor(kind: QuickStartKind, initial: List<String>, onDism
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
                 Text(
-                    "Pick up to ${QuickStartPrefs.MAX}. They show on Today in the order you pick them.",
+                    "Pin up to ${QuickStartPrefs.MAX} favourites; they always show, in the order you pick. " +
+                        "Any free tile is filled with what you're most likely to do now.",
                     style = NoopType.subhead, color = Palette.textSecondary,
                 )
+                SwitchLine("Smart suggestions", "From your history: day of the week and time of day", smart) { smart = it }
+                SwitchLine("Use my location", "Learns where you play; checked only while Today is open", place) { on ->
+                    if (on) askLocation() else place = false
+                }
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
                     label = { Text("Search") }, modifier = Modifier.fillMaxWidth(),
                 )
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(scroll)) {
+                Column(Modifier.heightIn(max = 280.dp).verticalScroll(scroll)) {
                     // Chosen first (in order), then everything else.
                     val ordered = all.filter { it.name in chosen }.sortedBy { chosen.indexOf(it.name) } +
                         all.filter { it.name !in chosen }
@@ -385,14 +551,44 @@ private fun QuickStartEditor(kind: QuickStartKind, initial: List<String>, onDism
                             if (index >= 0) {
                                 Text("${index + 1}", style = NoopType.subhead, color = Palette.accent)
                                 Spacer(Modifier.width(Metrics.space6))
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+                                Icon(Icons.Filled.PushPin, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(chosen.toList()) }) { Text("Save") } },
+        confirmButton = {
+            Button(onClick = {
+                NoopPrefs.of(context).edit().putBoolean(TargetSmartGrid.PREF_SMART, smart).apply()
+                TargetPlaces.setOn(context, place)
+                onSave(chosen.toList())
+            }) { Text("Save") }
+        },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+@Composable
+private fun SwitchLine(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!on) }, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = NoopType.body, color = Palette.textPrimary)
+            Text(detail, style = NoopType.caption, color = Palette.textSecondary)
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange)
+    }
+}
+
+/** Asks for location with precise and approximate both offered (Android 12+ needs both to show the prompt). */
+@Composable
+internal fun rememberRequestApproxLocation(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result -> onResult(result.values.any { it }) }
+    return {
+        if (TargetPlaces.granted(context)) onResult(true)
+        else launcher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
 }

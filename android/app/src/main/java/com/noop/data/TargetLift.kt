@@ -147,6 +147,33 @@ class TargetLiftStore(private val dao: TargetLiftDao) {
     suspend fun rankedRoutines(deviceId: String): List<LiftProgramRow> =
         TargetLift.rankRoutines(dao.programs(deviceId), dao.routineUse(deviceId, now() - 365L * 86_400L))
 
+    /**
+     * Routines in smart order for Today's Start Workout grid (TargetSmartPick.rankRoutines): rotation,
+     * weekday, time of day, place, and muscles still resting. Returns each routine with its reason, if any.
+     */
+    suspend fun smartRoutines(
+        deviceId: String,
+        now: java.time.ZonedDateTime,
+        here: TargetSmartPick.Place?,
+        places: (List<TargetSmartPick.Event>) -> List<TargetSmartPick.Event> = { it },
+        lowRecovery: Boolean = false,
+    ): List<Pair<LiftProgramRow, String?>> {
+        val routines = dao.programs(deviceId)
+        if (routines.isEmpty()) return emptyList()
+        val since = now.toEpochSecond() - 365L * 86_400L
+        val sessions = places(dao.routineSessions(deviceId, since).map { TargetSmartPick.Event(it.id, it.ts) }).groupBy { it.name }
+        val muscles = dao.routineMuscles(deviceId).groupBy({ it.id }, { it.muscle })
+        val last = dao.musclesLastWorked(deviceId, now.toEpochSecond() - 7L * 86_400L).associate { it.muscle to it.ts }
+        val ranked = TargetSmartPick.rankRoutines(
+            routines.map { TargetSmartPick.Routine(it.id, sessions[it.id].orEmpty(), muscles[it.id].orEmpty().toSet()) },
+            last, now, here, lowRecovery,
+        )
+        val byId = routines.associateBy { it.id }
+        // Never-run routines keep the old order among themselves (most recently edited first).
+        return ranked.mapNotNull { p -> byId[p.name]?.let { it to p.reason } }
+            .sortedWith(compareByDescending<Pair<LiftProgramRow, String?>> { r -> ranked.first { it.name == r.first.id }.score }.thenByDescending { it.first.updatedAt })
+    }
+
     suspend fun routineLines(programId: String): List<TargetRoutineLine> =
         dao.programItems(programId).map {
             TargetRoutineLine(it.exercise, it.targetSets ?: 3, it.targetRepsLow, it.targetWeightKg, it.restSec)

@@ -219,6 +219,40 @@ Connect), WHOOP for activity.
   routines gets five starters once (`TargetLiftStore.STARTERS`, pref `target.liftStarters.v1`): Chest, Back, Leg,
   Shoulder and Arm Day, four common exercises each, 3 sets, weights blank; deleting one never brings it back.
 
+## Bell and smart Start lists (built 2026-12-27)
+
+- **Bell (`ui/TargetInbox.kt`):** a bell left of the profile picture opens upstream's Updates inbox (whose bell
+  upstream had moved into the hidden "+" menu), with a gold dot while anything is unread. `TARGET_NOTES_TO_INBOX`
+  takes Today's notes off the screen: "Needs the strap", "Calibrating" and "Last night · …" are posted to the inbox
+  instead (once per day, removed again if the state clears that day, after a 5 s wait so a loading screen never
+  posts); "Your scores are building" and "No cardio load yet" are dropped (the ⓘ on each score explains them).
+  `TodayScreen.kt`: a `targetBell` slot on `LiquidTodayHeader`, its call-site line, the three `TargetInboxNote`
+  lines after `scoreState`, and `&& !TARGET_NOTES_TO_INBOX` on five card conditions (all `// fork`).
+- **Editable activity list (`ui/TargetActivityCatalog.kt`):** Select… offers "Add your own activity" (or "Add "…"" for
+  a search with no match) and an eye on each row to hide it from Select… and the smart tiles; "Hidden (n)" brings
+  one back; custom ones have a delete. Custom activities save as a Health Connect "Other" workout under their own
+  name (like Padel). Prefs `target.customActivities`, `target.hiddenActivities`. Upstream's Workouts-screen picker
+  (manual add) doesn't list custom ones.
+- **Smart Start Activity (`data/TargetSmartPick.kt`, `TargetSmartGrid` in `ui/TargetQuickStart.kt`):** Edit now
+  PINS up to 3 favourites (a list saved before this kept only its first entry, once: pref
+  `target.quickStart.pinsV2`); every free tile is the most likely activity now: recency-weighted frequency over the
+  last year × weekday × time of day (morning 4–10, afternoon 11–16, evening) × place, each a Laplace-smoothed ratio,
+  and ×0.4 for something done in the last 10 hours. A tile says why ("Usually Mondays", "Usually mornings",
+  "Usually here"). Re-ranked every 15 minutes while Today is open. Edit → "Smart suggestions" off restores the
+  most-logged order (`target.smartList`).
+- **Smart Start Workout (`TargetLiftStore.smartRoutines`):** routines rank by rotation (median gap between a
+  routine's sessions: just done → low, due → high, overdue → higher, 3× late → neutral; "Due (every ~7 days)",
+  "Overdue"), weekday, time of day, place, and resting muscles: a routine whose main muscle groups were trained
+  in the last 48 h (72 h when today's Recovery is under 34) drops by up to 70%. Muscles come from the exercise
+  library. New DAO queries in `TargetLiftDao.kt`.
+- **Location (`ui/TargetPlaces.kt`):** off until Start Activity → Edit → "Use my location" (asks for location;
+  `target.smartPlaces`). Read only while Today is open (last fix under 20 min, else one network fix) and when a
+  session starts from the grids, which records the place rounded to ~100 m in `files/target_places.json`
+  (newest 2,000; activities by name, routines as `routine:<id>`). A session within 250 m of where you usually do
+  it gets lifted. WHOOP history has no places, so this only learns from new sessions. Approximate location is
+  declared in the fork-only `android/app/src/full/AndroidManifest.xml`.
+- Tests: `TargetSmartPickTest`, `TargetSmartGridTest`.
+
 ## Oura for sleep (built 2026-12-06)
 
 Matt wears the Oura ring for sleep and the WHOOP for everything else. The second source app (originally Data Sources →
@@ -442,7 +476,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../ui/TargetLight.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, `android/.../data/TargetAppRecovery.kt`, `.../data/TargetAppRecoveryTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../ui/TargetLight.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, `android/.../data/TargetAppRecovery.kt`, `.../data/TargetAppRecoveryTest.kt`, `android/.../ui/TargetInbox.kt`, `android/.../ui/TargetActivityCatalog.kt`, `android/.../ui/TargetPlaces.kt`, `android/.../data/TargetSmartPick.kt`, `android/app/src/full/AndroidManifest.xml`, `.../data/TargetSmartPickTest.kt`, `.../ui/TargetSmartGridTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`

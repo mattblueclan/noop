@@ -1248,6 +1248,11 @@ fun TodayScreen(
             ScoreState.Scored(displayMetric?.recovery ?: 0.0)
         }
     }
+    // fork: Today's notes go to the Updates inbox (TargetInbox.kt).
+    val targetNoScore = selectedDayOffset == 0 && displayMetric?.recovery == null && !chargeLegacyRrGap // fork
+    TargetInboxNote(updateStore, TargetInbox.NEEDS_STRAP, selectedDayKey, selectedDayOffset == 0, targetNoScore && scoreState is ScoreState.NeedsStrap && !targetAppNight, scoreStateTitle(scoreState), scoreStateDetail(scoreState)) // fork
+    TargetInboxNote(updateStore, TargetInbox.CALIBRATING, selectedDayKey, selectedDayOffset == 0, targetNoScore && scoreState is ScoreState.Calibrating, scoreStateTitle(scoreState), scoreStateDetail(scoreState)) // fork
+    TargetInboxNote(updateStore, TargetInbox.CARRIED, selectedDayKey, selectedDayOffset == 0, targetNoScore && scoreState is ScoreState.CarriedLastNight, scoreStateTitle(scoreState), scoreStateDetail(scoreState)) // fork
 
     // One honest card-level badge, matching LiquidTodayView: identical winners collapse to one label;
     // mixed winners show at most two sources in Charge / Effort / Rest order so the pill stays compact.
@@ -1453,6 +1458,7 @@ fun TodayScreen(
                 onQuickActions = onQuickActions,
                 onOpenSettings = onOpenSettings,
                 onOpenDevices = onOpenDevices,
+                targetBell = { TargetBell(updateStore, onOpenUpdates) }, // fork
                 brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, humanDate, onEditMetrics = if (TARGET_JOIN_METRICS) ({ showMetricsEditor = true }) else null) { showLayoutEditor = true } }) else null, // fork
             )
             // WORDMARK (iOS LiquidWordmark parity): a subtle centred "N O O P" @ ~50% opacity, with a
@@ -1565,14 +1571,14 @@ fun TodayScreen(
                 ChargeLegacyRrGapNote()
             // #827: NeedsStrap ALWAYS shows (a today-blocking state, not a recurring nag), except behind
             // the #1505 note above, which names the SAME blank's actual cause rather than restating it.
-            } else if (selectedDayOffset == 0 && scoreState is ScoreState.NeedsStrap && !targetAppNight) { // fork: an Oura night was tracked (TargetSources.appNight)
+            } else if (selectedDayOffset == 0 && scoreState is ScoreState.NeedsStrap && !targetAppNight && !TARGET_NOTES_TO_INBOX) { // fork: an Oura night was tracked (TargetSources.appNight)
                 ScoreStateNote(scoreState)
             }
             // The carried "Latest sleep · <date>" / "Last night · <date>" note. iOS has NOTHING in this slot,
             // and the maintainer flagged it as breaking the compact liquid look sitting permanently above the
             // hero. So on Android it's dismissible-into-the-inbox (restorable) like the calibrating note: a
             // small × tucks it into Updates so it isn't a fixed fixture between the header and the hero.
-            if (selectedDayOffset == 0 && scoreState is ScoreState.CarriedLastNight && !carriedSleepDismissed) {
+            if (selectedDayOffset == 0 && scoreState is ScoreState.CarriedLastNight && !carriedSleepDismissed && !TARGET_NOTES_TO_INBOX) { // fork
                 // Resolved HERE, not in the onClick below: dismissTodayCard runs from a non-composable
                 // lambda, and what it stores is what the Updates inbox later shows. Passing the raw
                 // `scoreState.title`/`.detail` filed the dismissed card in English while the card itself
@@ -1597,7 +1603,7 @@ fun TodayScreen(
             }
             // #827: the dismissible calibrating note. Hidden once dismissed into the inbox; a "Restore to
             // Today" tap there flips calibratingDismissed back via the shared restore path above.
-            if (selectedDayOffset == 0 && scoreState is ScoreState.Calibrating && !calibratingDismissed) {
+            if (selectedDayOffset == 0 && scoreState is ScoreState.Calibrating && !calibratingDismissed && !TARGET_NOTES_TO_INBOX) { // fork
                 Box(modifier = Modifier.fillMaxWidth()) {
                     ScoreStateNote(
                         scoreState,
@@ -1621,7 +1627,7 @@ fun TodayScreen(
                     }
                 }
             }
-            if (selectedDayOffset != 0 || !scoresBuildingDismissed) {
+            if ((selectedDayOffset != 0 || !scoresBuildingDismissed) && !TARGET_NOTES_TO_INBOX) { // fork
                 Box(modifier = Modifier.fillMaxWidth()) {
                     DataPendingNote(
                         title = uiString(R.string.l10n_today_screen_live_now_your_scores_are_building_cb05a4e8),
@@ -1755,7 +1761,7 @@ fun TodayScreen(
                             // #1001: the shared resolution, not a fourth hand-rolled copy of it. Stays null
                             // for a navigated past day so the caption is a TODAY-only explanation.
                             val todayEffort = if (selectedDayOffset == 0) effortForDay else null
-                            if (todayEffort != null && todayEffort < 1.0) {
+                            if (todayEffort != null && todayEffort < 1.0 && !TARGET_NOTES_TO_INBOX) { // fork
                                 Row(
                                     // fork: on a card so it reads on any sky colour (was bare textTertiary on the sky)
                                     modifier = Modifier.fillMaxWidth().background(Palette.surfaceRaised.copy(alpha = 0.9f), RoundedCornerShape(Metrics.cornerSm)).padding(horizontal = 12.dp, vertical = 10.dp),
@@ -2603,6 +2609,7 @@ private fun LiquidTodayHeader(
     onOpenDevices: () -> Unit,
     modifier: Modifier = Modifier,
     brand: (@Composable () -> Unit)? = null, // fork: Target's title block (TargetHeader.kt)
+    targetBell: (@Composable () -> Unit)? = null, // fork: the Updates bell (TargetInbox.kt)
 ) {
     var showPicker by remember { mutableStateOf(false) }
     if (showPicker) {
@@ -2700,6 +2707,7 @@ private fun LiquidTodayHeader(
                 pagesBehind = pagesBehindAtConnect,
                 scanning = scanning, onRescan = onRescan,
             )
+            targetBell?.invoke() // fork
             // (a) Profile avatar (the photo set in Settings, or the NOOP loop mark) → Settings. Mirrors iOS.
             Box(
                 modifier = Modifier

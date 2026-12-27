@@ -104,12 +104,32 @@ fun TargetWorkoutGrid(
     var creating by remember { mutableStateOf(false) }
     var busyWorkout by remember { mutableStateOf(false) }
 
-    LaunchedEffect(revision, vm.deviceId, live == null) {
-        routines = runCatching {
+    // Smart order (TargetSmartPick.rankRoutines): rotation, weekday, time of day, place, resting muscles.
+    var reasons by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(15 * 60_000L); tick++ } }
+    val todayMetric by vm.today.collectAsStateWithLifecycle()
+    val lowRecovery = (todayMetric?.recovery ?: 100.0) < 34.0
+    LaunchedEffect(revision, vm.deviceId, live == null, tick, lowRecovery) {
+        val smart = TargetSmartGrid.smartOn(context)
+        runCatching {
             val store = TargetLiftStore.from(context)
             store.seedStarterRoutines(context, vm.deviceId)
-            store.rankedRoutines(vm.deviceId)
-        }.getOrDefault(emptyList())
+            if (!smart) {
+                routines = store.rankedRoutines(vm.deviceId); reasons = emptyMap()
+            } else {
+                val (here, places) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    TargetPlaces.current(context) to TargetPlaces.load(context)
+                }
+                val ranked = store.smartRoutines(
+                    vm.deviceId, java.time.ZonedDateTime.now(), here,
+                    places = { evs -> TargetPlaces.attach(evs, places) { "routine:" + it.name } },
+                    lowRecovery = lowRecovery,
+                )
+                routines = ranked.map { it.first }
+                reasons = ranked.mapNotNull { (r, why) -> why?.let { r.id to it } }.toMap()
+            }
+        }
     }
     // Rebuild a session after a relaunch, and close it if its workout is ended from elsewhere.
     LaunchedEffect(active == null) {
@@ -121,7 +141,10 @@ fun TargetWorkoutGrid(
         when {
             live != null -> onOpenSession()
             active != null -> busyWorkout = true
-            else -> scope.launch { TargetLiftController.start(context, vm, id); onOpenSession() }
+            else -> scope.launch {
+                if (id != null) TargetPlaces.record(context, "routine:$id")
+                TargetLiftController.start(context, vm, id); onOpenSession()
+            }
         }
     }
 
@@ -151,7 +174,7 @@ fun TargetWorkoutGrid(
         maxItemsInEachRow = 2,
     ) {
         topRoutines.forEach { r ->
-            QuickStartTile(r.name, Icons.Filled.FitnessCenter, live?.session?.programId == r.id, Modifier.weight(1f)) {
+            QuickStartTile(r.name, Icons.Filled.FitnessCenter, live?.session?.programId == r.id, Modifier.weight(1f), caption = reasons[r.id]) {
                 startRoutine(r.id)
             }
         }

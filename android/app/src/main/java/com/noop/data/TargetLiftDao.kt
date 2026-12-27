@@ -34,6 +34,30 @@ interface TargetLiftDao {
     )
     suspend fun routineUse(deviceId: String, since: Long): List<TargetRoutineUse>
 
+    /** Every routine session since [since] (epoch s): the smart Start Workout list's rotation (TargetSmartPick). */
+    @Query("SELECT programId AS id, startTs AS ts FROM liftSession WHERE deviceId = :deviceId AND programId IS NOT NULL AND startTs >= :since")
+    suspend fun routineSessions(deviceId: String, since: Long): List<TargetRoutineSession>
+
+    /** When each main muscle group was last trained (working sets only) since [since]. */
+    @Query(
+        """
+        SELECT ls.primaryMuscle AS muscle, MAX(se.startTs) AS ts FROM liftSet ls JOIN liftSession se ON se.id = ls.sessionId
+        WHERE ls.deviceId = :deviceId AND ls.isWarmup = 0 AND ls.primaryMuscle IS NOT NULL AND se.startTs >= :since
+        GROUP BY ls.primaryMuscle
+        """
+    )
+    suspend fun musclesLastWorked(deviceId: String, since: Long): List<TargetMuscleLast>
+
+    /** The main muscle group of each routine's exercises, from the exercise library. */
+    @Query(
+        """
+        SELECT i.programId AS id, e.primaryMuscle AS muscle FROM liftProgramItem i
+        JOIN liftExercise e ON e.deviceId = :deviceId AND e.name = i.exercise COLLATE NOCASE
+        WHERE e.primaryMuscle IS NOT NULL
+        """
+    )
+    suspend fun routineMuscles(deviceId: String): List<TargetRoutineMuscle>
+
     @Query("UPDATE liftProgram SET archived = 1, updatedAt = :now WHERE id = :id")
     suspend fun archiveProgram(id: String, now: Long)
 
@@ -156,6 +180,12 @@ interface TargetLiftDao {
 
 /** One routine's use count and last start (epoch s). */
 data class TargetRoutineUse(val id: String, val count: Int, val lastTs: Long)
+
+data class TargetRoutineSession(val id: String, val ts: Long)
+
+data class TargetMuscleLast(val muscle: String, val ts: Long)
+
+data class TargetRoutineMuscle(val id: String, val muscle: String)
 
 /** A set plus the start of the session it belongs to (for exercise history). */
 data class LiftSetWithStart(
