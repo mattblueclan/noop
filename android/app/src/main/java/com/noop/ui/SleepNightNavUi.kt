@@ -516,7 +516,7 @@ internal fun NightNavHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { if (canGoOlder) onNavigate(offset + 1) }, enabled = canGoOlder) {
-                Icon(Icons.Filled.ChevronLeft, contentDescription = uiString(R.string.l10n_sleep_screen_previous_night_9f339047), tint = if (canGoOlder) Palette.accent else Palette.textTertiary)
+                Icon(Icons.Filled.ChevronLeft, contentDescription = uiString(R.string.l10n_sleep_screen_previous_night_9f339047), tint = if (canGoOlder) targetSkyInk else targetSkyInk.copy(alpha = 0.4f)) // fork
             }
             Column(
                 modifier = Modifier
@@ -536,7 +536,7 @@ internal fun NightNavHeader(
                 }
             }
             IconButton(onClick = { if (canGoNewer) onNavigate(offset - 1) }, enabled = canGoNewer) {
-                Icon(Icons.Filled.ChevronRight, contentDescription = uiString(R.string.l10n_sleep_screen_next_night_7deeb06b), tint = if (canGoNewer) Palette.accent else Palette.textTertiary)
+                Icon(Icons.Filled.ChevronRight, contentDescription = uiString(R.string.l10n_sleep_screen_next_night_7deeb06b), tint = if (canGoNewer) targetSkyInk else targetSkyInk.copy(alpha = 0.4f)) // fork
             }
         }
         Row(
@@ -547,7 +547,7 @@ internal fun NightNavHeader(
             Text(
                 timeLabel ?: clock ?: "—",
                 style = NoopType.captionNumber,
-                color = Palette.accent,
+                color = targetSkyInk, // fork
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -556,7 +556,7 @@ internal fun NightNavHeader(
                 Icon(
                     Icons.Filled.Edit,
                     contentDescription = uiString(R.string.l10n_sleep_screen_adjust_sleep_times_1e325561),
-                    tint = Palette.textTertiary,
+                    tint = targetSkyInk, // fork
                     modifier = Modifier.size(14.dp).clickable {
                         // #1492: open on the window the header shows (the whole bridged night), not the
                         // winning fragment's — otherwise a split night's pickers pre-fill with times the
@@ -573,7 +573,7 @@ internal fun NightNavHeader(
                 Icon(
                     Icons.Filled.DeleteOutline,
                     contentDescription = uiString(R.string.l10n_sleep_screen_delete_this_sleep_session_6932e931),
-                    tint = Palette.textTertiary,
+                    tint = targetSkyInk, // fork
                     modifier = Modifier.size(14.dp).clickable { showDeleteConfirm = true },
                 )
                 // Add a missed nap as its OWN session (#508) — staged from raw, never folded into this
@@ -582,7 +582,7 @@ internal fun NightNavHeader(
                 Icon(
                     Icons.Filled.Add,
                     contentDescription = uiString(R.string.l10n_sleep_screen_add_a_nap_a1b3204f),
-                    tint = Palette.textTertiary,
+                    tint = targetSkyInk, // fork
                     modifier = Modifier.size(14.dp).clickable { addingNapStart = true },
                 )
             }
@@ -594,7 +594,7 @@ internal fun NightNavHeader(
             Text(
                 uiString(R.string.l10n_sleep_screen_no_earlier_night_stored_yet_earlier_ab637d4c),
                 style = NoopType.footnote,
-                color = Palette.textTertiary,
+                color = targetSkyInk, // fork
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )

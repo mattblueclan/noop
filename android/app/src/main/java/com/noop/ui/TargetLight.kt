@@ -22,6 +22,10 @@ import kotlin.math.max
  */
 val targetHeaderInk: Color get() = if (Palette.isLight) Palette.textPrimary else Color.White
 
+/** Small text and icons drawn straight on the sky (Sleep and Live pages): the header ink, slightly softer.
+ *  Upstream's `textTertiary` and accent blue nearly vanish against the blue sky. */
+val targetSkyInk: Color get() = targetHeaderInk.copy(alpha = 0.85f)
+
 /** The empty part of a liquid tube (Key Metrics tile bars) in the light theme. Upstream draws a fixed
  *  near-black track, which looked like a heavy black bar on white tiles. */
 val targetLightTubeTrack: Color = Color(0xFFD6E2EE)

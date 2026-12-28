@@ -349,7 +349,7 @@ internal suspend fun buildHostedSleepModel(
     // Active∪canonical union + #241 richness merge, keyed by LOCAL wake-day — the SAME merge SleepScreen
     // does for its `sleeps` (imported-wins, stage-less imports yield to a computed day that has stages),
     // ordered by effective onset.
-    val sleeps: List<SleepSession> = runCatching {
+    val targetAll: List<SleepSession> = runCatching { // fork
         val imported = repo.sleepSessionsUnion(activeStrapId, 0L, now)
         val computed = repo.computedSleepSessionsUnion(activeStrapId, 0L, now)
         fun localEndDay(ts: Long): String {
@@ -362,6 +362,7 @@ internal suspend fun buildHostedSleepModel(
         ).sortedBy { it.effectiveStartTs }
     }.getOrDefault(emptyList())
 
+    val sleeps = com.noop.data.TargetRealNight.real(targetAll) // fork: no daytime "nights", as on the Sleep tab
     // Learned habitual midsleep (threads the active strap id, as SleepScreen does); null under threshold.
     val habitualMidsleep = runCatching { repo.habitualMidsleepSec(activeStrapId) }.getOrNull()
 
@@ -377,7 +378,7 @@ internal suspend fun buildHostedSleepModel(
     )
 
     val napSleepMinByDay = napSleepMinutesByDay(sleeps, habitualMidsleep)
-    return fallbackSleepModel(days, imported, napSleepMinByDay, sessions = sleeps)
+    return fallbackSleepModel(com.noop.data.TargetRealNight.blankSleep(days, com.noop.data.TargetRealNight.falseDays(targetAll)), imported, napSleepMinByDay, sessions = sleeps) // fork
 }
 
 /**

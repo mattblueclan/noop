@@ -272,7 +272,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
             Text(
                 note,
                 style = NoopType.footnote,
-                color = Palette.textSecondary,
+                color = targetSkyInk, // fork: readable on the sky
                 modifier = Modifier.fillMaxWidth(),
             )
             }
@@ -327,7 +327,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                         "Syncing your strap history… ${live.syncChunksThisSession} chunks pulled"
                     else "Syncing your strap history…",
                     style = NoopType.footnote,
-                    color = Palette.textSecondary,
+                    color = targetSkyInk, // fork: readable on the sky
                 )
             }
         } else {
@@ -344,7 +344,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                     Text(
                         uiString(R.string.l10n_live_screen_history_synced_relativeago_at_0ece753a, relativeAgo(at)),
                         style = NoopType.footnote,
-                        color = Palette.textTertiary,
+                        color = targetSkyInk, // fork: readable on the sky
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -569,7 +569,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                 Text(
                     uiString(R.string.l10n_live_screen_whoop_5_0_mg_pairs_with_b93143f2),
                     style = NoopType.footnote,
-                    color = Palette.textSecondary,
+                    color = targetSkyInk, // fork: readable on the sky
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
@@ -787,7 +787,7 @@ private fun ActiveBandRow(name: String, onManageDevices: () -> Unit) {
             Spacer(Modifier.size(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Overline("Active band")
-                Text(name, style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TargetFitText(name, NoopType.headline, Palette.textPrimary) // fork: the whole name, never "WHOOP 5…"
             }
             // liquidPress: the "Manage devices" affordance settles inward on press (the iOS LiquidPressStyle
             // feel), the SAME interactionSource driving its clickable + the press response.

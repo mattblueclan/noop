@@ -109,7 +109,7 @@ fun CoupledScreen(
             com.noop.data.TargetSleepSource.overlaySessions( // fork: the sleep app's night replaces the strap's
                 imported + computed.filter { it.endTs !in importedEnds },
                 vm.repo.sleepSessionsForDevice(com.noop.data.TargetSleepSource.DEVICE_ID, 0L, now),
-            ).sortedBy { it.effectiveStartTs }
+            ).sortedBy { it.effectiveStartTs }.let(com.noop.data.TargetRealNight::real) // fork
         }.getOrDefault(emptyList())
     }
 

@@ -284,9 +284,9 @@ fun SectionHeader(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
             ) {
-                if (overline != null) Overline(overline, modifier = Modifier.weight(1f))
+                if (overline != null) Overline(overline, modifier = Modifier.weight(1f), color = targetSkyInk) // fork: readable on the sky
                 if (trailing != null) {
-                    Text(trailing, style = NoopType.footnote, color = Palette.textSecondary)
+                    Text(trailing, style = NoopType.footnote, color = targetSkyInk) // fork: readable on the sky
                 }
             }
         }

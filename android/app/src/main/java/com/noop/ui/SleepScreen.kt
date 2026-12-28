@@ -194,7 +194,9 @@ fun SleepScreen(
     onOpenJournal: () -> Unit = {},
     onOpenAlarms: () -> Unit = {},
 ) {
-    val days by vm.recentDays.collectAsStateWithLifecycle()
+    val targetRaw by vm.recentDays.collectAsStateWithLifecycle() // fork: `days` is this minus daytime "nights" (TargetRealNight.kt)
+    var targetFalseDays by remember { mutableStateOf<Set<String>>(emptySet()) } // fork
+    val days = remember(targetRaw, targetFalseDays) { com.noop.data.TargetRealNight.blankSleep(targetRaw, targetFalseDays) } // fork
     // Whether the ACTIVE strap is an Oura ring, off the canonical brand table (not an "oura" literal) — so
     // the sleep surfaces name a ring-PROVIDED night's provenance "Oura" and flag its split as the ring's
     // RAW on-device stages. Read/UI only, no stored value. Mirrors macOS Repository.activeDeviceIsOura.
@@ -238,7 +240,7 @@ fun SleepScreen(
     var sleeps by remember { mutableStateOf<List<SleepSession>>(emptyList()) }
     var loadedSleepDays by remember { mutableStateOf<List<DailyMetric>?>(null) }
     var loadedSleepStrap by remember { mutableStateOf<String?>(null) }
-    val sleepRowsReady = loadedSleepDays == days && loadedSleepStrap == vm.activeStrapId
+    val sleepRowsReady = loadedSleepDays == targetRaw && /* fork */ loadedSleepStrap == vm.activeStrapId
     // Durable deleted-night markers. Unlike the 7-second Undo banner these remain reachable after the
     // session row is gone, giving each suppressed window a "Recompute this night" escape hatch (#515).
     var dismissedSleeps by remember { mutableStateOf<List<DismissedSleep>>(emptyList()) }
@@ -248,7 +250,7 @@ fun SleepScreen(
     // `sleeps` in place WITHOUT touching `days`, so it must not reset the browse — keeping the
     // user on the night they just edited. (#160)
     var nightOffset by remember { mutableIntStateOf(0) }
-    LaunchedEffect(days, vm.activeStrapId) {
+    LaunchedEffect(targetRaw, vm.activeStrapId) { // fork
         loadedSleepDays = null
         val strap = vm.activeStrapId
         val loaded = runCatching {
@@ -278,9 +280,10 @@ fun SleepScreen(
             ).sortedBy { it.effectiveStartTs }
         }.getOrDefault(emptyList())
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        sleeps = loaded
+        targetFalseDays = com.noop.data.TargetRealNight.falseDays(loaded) // fork
+        sleeps = com.noop.data.TargetRealNight.real(loaded) // fork
         nightOffset = 0
-        loadedSleepDays = days
+        loadedSleepDays = targetRaw // fork
         loadedSleepStrap = strap
     }
 
@@ -632,8 +635,8 @@ fun SleepScreen(
                             // reload can't snap the browse back to a canonical-only night set.
                             sleeps = runCatching {
                                 val now = System.currentTimeMillis() / 1000L
-                                vm.repo.sleepSessionsUnion(vm.activeStrapId, 0L, now) +
-                                    vm.repo.computedSleepSessionsUnion(vm.activeStrapId, 0L, now)
+                                com.noop.data.TargetRealNight.real(vm.repo.sleepSessionsUnion(vm.activeStrapId, 0L, now) + // fork
+                                    vm.repo.computedSleepSessionsUnion(vm.activeStrapId, 0L, now))
                             }.getOrDefault(sleeps)
                         }
                     },
@@ -733,7 +736,7 @@ fun SleepScreen(
                     Spacer(Modifier.weight(1f))
                     TextButton(
                         onClick = { showSleepArrange = true },
-                        colors = ButtonDefaults.textButtonColors(contentColor = Palette.textTertiary),
+                        colors = ButtonDefaults.textButtonColors(contentColor = targetSkyInk), // fork: readable on the sky
                     ) {
                         Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.sleep_customize_title), modifier = Modifier.size(Metrics.iconSmall))
                         Spacer(Modifier.width(Metrics.space4))
@@ -889,7 +892,7 @@ fun SleepScreen(
                             }
                             // Same imported-wins + #241 richness merge as the main loader.
                             WhoopRepository.mergeSleepRichness(importedSessions, computed) { localEndDay(it.endTs) }
-                                .sortedBy { it.effectiveStartTs }
+                                .sortedBy { it.effectiveStartTs }.let(com.noop.data.TargetRealNight::real) // fork
                         }.getOrDefault(sleeps)
                     }
                 },
@@ -1673,7 +1676,7 @@ private fun OuraRawStagesNote() {
                 "stages the Oura app shows. Expect more Awake and less Deep/REM here than in the Oura app " +
                 "for the same night.",
             style = NoopType.caption,
-            color = Palette.textTertiary,
+            color = targetSkyInk, // fork: readable on the sky
         )
     }
 }
@@ -1735,7 +1738,7 @@ private fun SleepLowConfidenceNote() {
         Text(
             uiString(R.string.l10n_sleep_screen_this_night_scored_high_efficiency_but_a11d90eb),
             style = NoopType.caption,
-            color = Palette.textTertiary,
+            color = targetSkyInk, // fork: readable on the sky
         )
     }
 }
@@ -1812,7 +1815,7 @@ private fun SleepIncompleteNote() {
         Text(
             uiString(R.string.l10n_sleep_screen_little_motion_was_recorded_over_f061b7e4),
             style = NoopType.caption,
-            color = Palette.textTertiary,
+            color = targetSkyInk, // fork: readable on the sky
         )
     }
 }
@@ -1843,7 +1846,7 @@ private fun SleepPartialNote(coverage: Double) {
             uiString(R.string.l10n_sleep_screen_only_of_this_night_s_window_9660332a,
                      floor(coverage * 100.0).toInt()),
             style = NoopType.caption,
-            color = Palette.textTertiary,
+            color = targetSkyInk, // fork: readable on the sky
         )
     }
 }
