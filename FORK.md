@@ -609,6 +609,9 @@ so the plan is to port that design to Android. Plan, phases and open questions:
       `Target-android-v12.1.1.apk` checked: `com.mattblueclan.target.debug`, versionCode 559, signed with the fork key.
       The macOS job was cancelled (irrelevant here). The workflow's version-bump commit used to be signed as upstream's
       maintainer (hard-coded `git config`); since 2026-12-08 it uses `github-actions[bot]` (`// fork` in `fork-release.yml`).
+- **Before each release** write `docs/releases/v<new version>.md` (plain language, one line per bullet, nothing personal) and
+  push it; the workflow puts it on the release page. With `whatsnew:` front-matter (see `v12.0.0.md`) it also fills the
+  in-app What's New card. Without the file both stay on old or placeholder text, as in 12.1.1 to 12.2.4.
 - [x] Renamed to "Target" with app ID `com.mattblueclan.target` (2026-12-05). It's a separate app from the old
       `com.noop.whoop.debug` install, so Matt re-imports the WHOOP zip and re-pairs the strap in Target.
 - [x] Target launcher icon (B2), in-app rename to Target, and the Blue Clan colour theme (2026-12-05).
