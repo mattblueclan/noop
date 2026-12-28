@@ -1,0 +1,35 @@
+package com.noop.ui
+
+/**
+ * Fork: Target's own What's New entries, shown above upstream's list ([AppChangelog]) in the What's New sheet.
+ * Kept in this file, and not written by Tools/appchangelog-gen.py, so upstream merges and the Swift app are untouched.
+ *
+ * Before a release, add its entry at the top. Update [VERSION] with it: a new value makes the sheet open once after the
+ * update. Items are plain text: the sheet does not render Markdown.
+ */
+object TargetChangelog {
+    /** The newest entry's version. */
+    const val VERSION = "12.2.5"
+
+    /** Newest first. */
+    val releases: List<AppChangelog.Release> = listOf(
+        AppChangelog.Release(
+            version = "12.2.5",
+            title = "Muscle pictures and a tidier Today",
+            date = "December 2026",
+            items = listOf(
+                "Muscle pictures: routines, exercises and live workouts show the muscles they work, strong for the main one and softer for the ones that help.",
+                "Pick by muscle: the Exercises screen opens with a grid of muscle groups to tap.",
+                "Body map: the finish screen shows everything the workout trained, front and back.",
+                "Routines show about how long they take and when they were last done, and a live workout has a progress strip.",
+                "Workouts stay open when you turn the phone, switch the screen off or reopen the app.",
+                "Today's Sessions lists every activity and workout of the day. Lifting sessions that had gone missing are restored; some may lack strain or heart rate.",
+                "Tap the Sleep ring on Today to open the Sleep page.",
+                "Text on Today shrinks or wraps instead of being cut off.",
+                "Phones where Today was never customized start with a simpler layout. A layout you arranged stays as it is, and Edit metrics now lists every hidden tile.",
+                "Fewer notifications: only a low strap battery and alarms you set. Everything else waits under the bell.",
+                "Taking the strap off overnight no longer looks like a workout, and a suggestion you dismissed does not come back.",
+            ),
+        ),
+    )
+}

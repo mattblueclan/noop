@@ -267,7 +267,7 @@ class UpdateStore private constructor(private val prefs: SharedPreferences) {
      */
     fun seedWhatsNewIfNeeded(
         version: String = AppChangelog.CURRENT_VERSION,
-        title: String = AppChangelog.releases.firstOrNull()?.title ?: "",
+        title: String = TargetChangelog.releases.firstOrNull()?.title ?: "", // fork
     ) {
         if (version.isEmpty()) return
         if (prefs.getString(KEY_LAST_SEEDED, null) == version) return

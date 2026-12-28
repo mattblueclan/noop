@@ -93,7 +93,7 @@ fun WhatsNewSheet(onClose: () -> Unit) {
                 // NEWEST entry, so a re-released version or a hand-edit would do it. The Swift twin's
                 // `id:` is not a precedent for adding one — SwiftUI's ForEach requires an identifier,
                 // LazyColumn does not.
-                itemsIndexed(AppChangelog.releases) { index, release ->
+                itemsIndexed(TargetChangelog.releases + AppChangelog.releases) { index, release -> // fork: Target's notes first
                     ReleaseCard(release, isLatest = index == 0)
                 }
             }
