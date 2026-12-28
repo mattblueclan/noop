@@ -9,10 +9,21 @@ package com.noop.ui
  */
 object TargetChangelog {
     /** The newest entry's version. */
-    const val VERSION = "12.2.6"
+    const val VERSION = "12.2.7"
 
     /** Newest first. */
     val releases: List<AppChangelog.Release> = listOf(
+        AppChangelog.Release(
+            version = "12.2.7",
+            title = "Real nights only, and clearer text",
+            date = "December 2026",
+            items = listOf(
+                "The Sleep page no longer scores a quiet daytime rest as last night's sleep. With no sleep overnight it says so and shows the last real night.",
+                "A night needs at least one hour of sleep between midnight and 6 AM. Sleep you added or edited, imported history and nights from a second app are not affected.",
+                "The Live page shows the strap's full name.",
+                "Small text and icons on the sky background are easier to read in both themes.",
+            ),
+        ),
         AppChangelog.Release(
             version = "12.2.6",
             title = "Target's own release notes",
