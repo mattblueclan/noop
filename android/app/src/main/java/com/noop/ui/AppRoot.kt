@@ -509,6 +509,7 @@ object BottomBarStyleStore {
 @Composable
 fun AppRoot(viewModel: AppViewModel = viewModel()) {
     val nav = rememberNavController()
+    TargetWorkoutHost(viewModel) // fork: the live session screen, kept open across rotation (TargetWorkoutHost.kt)
 
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route

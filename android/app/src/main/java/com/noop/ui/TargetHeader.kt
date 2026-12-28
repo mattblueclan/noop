@@ -160,12 +160,10 @@ fun TargetHeaderTitle(
             if (onDay != null) DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", enabled = true) { onDay(dayOffset + 1) }
             Icon(Icons.Filled.CalendarMonth, contentDescription = null, tint = targetHeaderInk.copy(alpha = 0.78f), modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(4.dp))
-            Text(
+            TargetFitText(
                 date,
                 style = NoopType.caption.copy(shadow = skyShadow.copy(blurRadius = 8f)),
                 color = targetHeaderInk.copy(alpha = 0.78f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (onDay != null) DayArrow(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", enabled = dayOffset > 0) { onDay((dayOffset - 1).coerceAtLeast(0)) }

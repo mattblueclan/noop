@@ -152,6 +152,7 @@ object TargetLiftController {
         val exercises: List<Pair<String, String>>,
         val sessionId: String = "",
         val sessionRpe: Double? = null,
+        val lit: TargetMuscleArt.Lit = TargetMuscleArt.Lit(),
     ) {
         /** Phase 3: RPE × minutes, once the session is rated. */
         val muscularLoad: Double? get() = TargetLiftLoad.muscularLoad(sessionRpe, durationSec)
@@ -527,6 +528,9 @@ object TargetLiftController {
 
     // MARK: - End
 
+    /** [finish] on the controller's own scope: a rotation while it runs must not cancel it half-way. */
+    fun finishNow(context: Context, vm: AppViewModel) { scope.launch { finish(context.applicationContext, vm) } }
+
     /** Finish: close the session, end (save) the workout and keep a summary to show. */
     suspend fun finish(context: Context, vm: AppViewModel) = lock.withLock {
         val l = _live.value ?: return@withLock
@@ -553,6 +557,7 @@ object TargetLiftController {
                 if (done.isEmpty()) null else ln.exercise to TargetLift.summary(done, pounds)
             },
             sessionId = l.session.id,
+            lit = litOfSets(sets, items),
         )
         store(context).finishSession(l.session.id)
         skipRest()
@@ -594,6 +599,9 @@ object TargetLiftController {
 @Composable
 fun TargetLiftSessionDialog(vm: AppViewModel, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // As in FullScreen: the window stops above the gesture bar, so dim Today fully behind it.
+        val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect { window?.setDimAmount(1f) }
         TargetLiftSessionScreen(vm, onClose)
     }
 }
@@ -644,6 +652,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
         return
     }
     val groupIdx = session.groupIdx
+    val muscles = rememberExerciseMuscles(vm.deviceId, session.lines.map { it.exercise } to (editing == null))
 
     Box(Modifier.fillMaxSize().background(Palette.surfaceBase)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
@@ -673,6 +682,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                 LiveFigure("Heart rate", hr?.toString() ?: "–")
                 LiveFigure("Strain", workout?.let { UnitFormatter.effortDisplay(it.liveStrain, effortScale) } ?: "–")
             }
+            TargetSessionProgress(session.lines, Modifier.padding(horizontal = Metrics.screenPadding, vertical = Metrics.space4))
             banner?.let { b ->
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = Metrics.space16, vertical = Metrics.space4)
@@ -709,6 +719,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                             }
                             Box(Modifier.weight(1f)) {
                                 ExerciseCard(
+                                    picture = { TargetExerciseThumb(line.exercise, muscles) },
                                     line = line, pounds = pounds, unit = unit,
                                     inSuperset = g != null, hasNext = li < session.lines.size - 1,
                                     onEdit = { si, w, r -> TargetLiftController.edit(li, si, w, r) },
@@ -833,7 +844,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
             confirmButton = {
                 Button(onClick = {
                     confirmFinish = false
-                    scope.launch { TargetLiftController.finish(context, vm) }
+                    TargetLiftController.finishNow(context, vm)
                 }) { Text("Finish") }
             },
             dismissButton = { OutlinedButton(onClick = { confirmFinish = false }) { Text("Keep going") } },
@@ -890,6 +901,7 @@ private fun LiveFigure(label: String, value: String, highlight: Boolean = false)
 
 @Composable
 private fun ExerciseCard(
+    picture: @Composable () -> Unit,
     line: TargetLiftController.Line,
     pounds: Boolean,
     unit: String,
@@ -924,7 +936,9 @@ private fun ExerciseCard(
     if (allDone && !expanded) {
         NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { expanded = true }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Palette.accent)
+                picture()
+                Spacer(Modifier.width(Metrics.space8))
+                Icon(Icons.Filled.CheckCircle, contentDescription = "Done", tint = Palette.accent)
                 Spacer(Modifier.width(Metrics.space8))
                 Column(Modifier.weight(1f)) {
                     Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -941,6 +955,8 @@ private fun ExerciseCard(
     NoopCard(padding = Metrics.cardPadding) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                picture()
+                Spacer(Modifier.width(Metrics.space12))
                 Text(line.exercise, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                 if (allDone) {
                     IconButton(onClick = { expanded = false }) {
@@ -972,7 +988,7 @@ private fun ExerciseCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Set", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.width(40.dp))
-                Text("Previous", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.width(76.dp))
+                Text("Last", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.width(76.dp))
                 Text(unit, style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(Metrics.space6))
                 Text("Reps", style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.weight(1f))
@@ -1286,11 +1302,12 @@ private fun TargetLiftSummaryScreen(s: TargetLiftController.Summary, pounds: Boo
                         }
                     }
                 }
-                if (s.groups.isNotEmpty()) {
+                if (s.groups.isNotEmpty() || !s.lit.isEmpty) {
                     item {
                         NoopCard(padding = Metrics.cardPadding) {
                             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
-                                Text("Sets by muscle group", style = NoopType.headline, color = Palette.textPrimary)
+                                if (!s.lit.isEmpty) TargetBodyMap(s.lit)
+                                if (s.groups.isNotEmpty()) Text("Sets by muscle group", style = NoopType.headline, color = Palette.textPrimary)
                                 MuscleBars(s.groups)
                             }
                         }

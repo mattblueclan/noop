@@ -516,6 +516,7 @@ fun TodayScreen(
     // Editable Key-Metrics layout (#251), an ordered list of the enabled tiles, persisted display-only.
     // SharedPreferences isn't reactive, so it's mirrored into local state and re-read when the editor saves.
     var showMetricsEditor by remember { mutableStateOf(false) }
+    remember { TargetTodayDefaults.seed(context) } // fork: starting layout, before the three reads below
     var enabledKeyMetrics by remember { mutableStateOf(KeyMetricPrefs.enabled(context)) }
     // Detailed Key-Metrics tiles (squarer + trend graph), set from the same editor, plus the chosen
     // trend window (1 week / 2 weeks / 1 month) the detailed graphs cover.
@@ -1460,7 +1461,7 @@ fun TodayScreen(
                 onOpenSettings = onOpenSettings,
                 onOpenDevices = onOpenDevices,
                 targetBell = { TargetBell(updateStore, onOpenUpdates) }, // fork
-                brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, humanDate, onEditMetrics = if (TARGET_JOIN_METRICS) ({ showMetricsEditor = true }) else null, dayOffset = selectedDayOffset, onDay = { selectedDayOffset = it }) { showLayoutEditor = true } }) else null, // fork
+                brand = if (TARGET_BRAND_HEADER) ({ TargetHeaderTitle(viewModel, if (selectedDayOffset == 0) null else dayTitle, (runCatching { LocalDate.parse(selectedDayKey) }.getOrNull() ?: selectedDay).format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())), onEditMetrics = if (TARGET_JOIN_METRICS) ({ showMetricsEditor = true }) else null, dayOffset = selectedDayOffset, onDay = { selectedDayOffset = it }) { showLayoutEditor = true } }) else null, // fork
             )
             // WORDMARK (iOS LiquidWordmark parity): a subtle centred "N O O P" @ ~50% opacity, with a
             // tap easter egg. Still shares its row with the customization control, as #486 intended,
@@ -1743,7 +1744,7 @@ fun TodayScreen(
                                     liveTodayStrain = if (targetDayLift != null) effortForDay else if (selectedDayOffset == 0) liveTodayStrain else null, // fork: lifting in Strain
                                     heroSourceLabel = if (TARGET_HIDE_HERO_SOURCE) null else heroSourceLabel, // fork
                                     targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSrc, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay).let { m -> com.noop.data.TargetAppRecovery.learningCaption(context, targetAppRecovery, displayMetric?.recovery)?.let { m + ("recovery" to it) } ?: m }.let { m -> if (targetDayLift != null) m + ("strain" to (targetLiftCaption(m["strain"], targetHeartEffort, effortForDay, effortScale) ?: "")) else m } else emptyMap(), // fork
-                                    onScoreInfo = openGuide,
+                                    onScoreInfo = { if (it == ScoreSection.REST) onOpenSleep() else openGuide(it) }, // fork: "Sleep ›" opens the Sleep tab
                                     onChargeTap = { showChargeBreakdown = true },
                                     // #1164: today's Rest is provisional while the strap has banked records
                                     // not yet offloaded — show "Pending sync" instead of a number that moves.
@@ -1753,7 +1754,7 @@ fun TodayScreen(
                                         historyPendingSync = live.historyPendingSync,
                                         isTodaySelected = selectedDayOffset == 0,
                                     ),
-                                    onOpenMetric = onOpenMetric,
+                                    onOpenMetric = { if (it == "rest") onOpenSleep() else onOpenMetric(it) }, // fork: the Sleep ring opens the Sleep tab
                                 )
                             }
                             // Honest "why is Effort 0?" caption — only when today's Effort is a real
@@ -5352,8 +5353,8 @@ private fun TodayLayoutEditorDialog(
                     TextButton(
                         onClick = {
                             shown.clear()
-                            shown.addAll(TodaySection.defaultOrder)
-                            hidden.clear()
+                            shown.addAll(TargetTodayDefaults.visible) // fork: Target's starting layout
+                            hidden.clear(); hidden.addAll(TargetTodayDefaults.hidden) // fork
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = Palette.textSecondary),
                     ) { Text(uiString(R.string.l10n_today_screen_reset_44c57abd), style = NoopType.body) }
@@ -6399,12 +6400,10 @@ private fun LiquidKeyTile(
                 tint = data.tint.copy(alpha = 0.72f),
                 modifier = Modifier.size(12.dp),
             )
-            Text(
+            TargetFitText( // fork: shrinks instead of "…"
                 data.label.uppercase(),
                 style = NoopType.overline.copy(fontSize = 9.sp, letterSpacing = 1.2.sp),
                 color = Palette.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -6424,7 +6423,7 @@ private fun LiquidKeyTile(
                 )
             }
         }
-        if (TARGET_SOURCE_LABELS) Text(data.source ?: " ", style = NoopType.overline.copy(fontSize = 9.sp, letterSpacing = 0.4.sp), color = Palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis) // fork: tile source
+        if (TARGET_SOURCE_LABELS) TargetFitText(data.source ?: " ", style = NoopType.overline.copy(fontSize = 9.sp, letterSpacing = 0.4.sp), color = Palette.textTertiary) // fork: tile source
         // #1491: the Steps subtitle — the calibration status behind an estimate (#760/#792, computed and
         // then dropped on the floor until now: `stepsEstimateCaption` was passed into this grid and never
         // read), or, on a blank tile, what actually unblocks it. One line, ellipsised, and only rendered
@@ -8135,7 +8134,7 @@ private fun KeyMetricsEditorDialog(
     val shown = remember { mutableStateListOf<KeyMetric>().apply { addAll(initial) } }
     val hidden = remember {
         mutableStateListOf<KeyMetric>().apply {
-            addAll(KeyMetric.defaultOrder.filter { it !in initial })
+            addAll(KeyMetric.entries.filter { it !in initial }) // fork: every tile, so a hidden Body Fat/Burned/Activity can come back
         }
     }
 
@@ -8193,8 +8192,8 @@ private fun KeyMetricsEditorDialog(
                     TextButton(
                         onClick = {
                             shown.clear()
-                            shown.addAll(KeyMetric.defaultOrder)
-                            hidden.clear()
+                            shown.addAll(TargetTodayDefaults.tiles) // fork: Target's starting tiles
+                            hidden.clear(); hidden.addAll(KeyMetric.entries.filter { it !in shown }) // fork
                             detailed = false
                             windowDays = 14
                         },

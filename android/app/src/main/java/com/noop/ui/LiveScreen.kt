@@ -207,7 +207,8 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
     // same idiom WorkoutStartSection uses; opened by the Today indicator's one-shot above (or a future
     // in-screen re-open). Guarded on an active workout so it never shows an empty overlay. Dismiss hides it;
     // End (inside) stops the workout.
-    if (showLiveWorkout && activeWorkout != null) {
+    if (showLiveWorkout && activeWorkout != null) LaunchedEffect(Unit) { showLiveWorkout = false; TargetWorkoutWindow.open() } // fork: one host (TargetWorkoutHost.kt)
+    if (false) { // fork: was showLiveWorkout && activeWorkout != null
         Dialog(
             onDismissRequest = { showLiveWorkout = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),

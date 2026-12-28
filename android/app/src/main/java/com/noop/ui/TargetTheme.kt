@@ -46,6 +46,12 @@ object TargetBrand {
     val eosBlue = Color(0xFF2695E3)
     val charcoal = Color(0xFF10171B)
 
+    // Pulse scan muscle art (TargetMuscleArt.kt): its dark plate and the two key colours.
+    val scanNight = Color(0xFF0A1828)
+    val scanMain = Color(0xFF7FD0FF)
+    val scanHelp = Color(0xFF2C78AB)
+    val scanHelpLight = Color(0xFF9CCBEA)
+
     /** Montserrat, the Blue Clan family's typeface (SIL Open Font License 1.1; see
      *  branding/fonts/Montserrat-OFL.txt). Static weights in res/font; NoopType.sans points here. */
     val montserrat = FontFamily(

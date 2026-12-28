@@ -16,12 +16,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.noop.data.TargetLift
+import com.noop.data.TargetLiftStore
 import com.noop.data.TargetPriority
 import com.noop.data.WorkoutRow
 import java.time.Instant
@@ -38,7 +41,7 @@ const val TARGET_TODAY_WORKOUTS = true
 private const val HC_WORKOUTS = "health-connect"
 
 /**
- * Fork-only (Target): "Today's Workouts", every activity and workout that started on the day on screen,
+ * Fork-only (Target): "Today's Sessions", every activity and workout that started on the day on screen,
  * newest first, as compact one-line rows (sport, time, duration, calories) instead of upstream's tall
  * cards. A tap opens the same read-only workout detail the old cards did. Rename rules apply, as on the
  * Workouts screen. Hooked into TodayScreen's Workouts section by one `// fork` line.
@@ -48,13 +51,22 @@ fun TargetTodayWorkouts(recent: List<WorkoutRow>, day: LocalDate, isToday: Boole
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val primary = TargetPriority.primary(context, TargetPriority.Metric.WORKOUTS)
-    val (rows, rowSource) = remember(recent, day, primary) {
+    val rows = remember(recent, day, primary) {
         val all = TargetSportRenames.apply(context, WorkoutEditing.dedupCrossSource(recent))
             .filter { Instant.ofEpochSecond(it.startTs).atZone(zone).toLocalDate() == day }
             .sortedByDescending { it.startTs }
-        // Source priority: the strap's and Target's own sessions vs Health Connect's, per day, never both.
+        // Every session of the day. Source priority decides which copy wins when WHOOP/Target and Health
+        // Connect both recorded the same time; anything only one of them has is listed too.
         val (app, whoop) = all.partition { it.source == HC_WORKOUTS }
-        TargetPriority.pickList(primary, whoop, app)
+        TargetPriority.mergeSessions(primary, whoop, app).sortedByDescending { it.startTs }
+    }
+    // A lifting session is listed under its routine's name ("Upper A"), looked up by its start time.
+    val liftNames by produceState(emptyMap<Long, String>(), recent, day) {
+        val from = day.atStartOfDay(zone).toEpochSecond()
+        value = runCatching {
+            TargetLiftStore.from(context).sessionsBetween(rows.firstOrNull { it.sport == TargetLift.SPORT }?.deviceId ?: return@runCatching emptyMap(), from, from + 86_400L + 7_200L)
+                .mapNotNull { s -> s.programName?.let { s.startTs to it } }.toMap()
+        }.getOrDefault(emptyMap())
     }
     val timeFmt = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(zone) }
 
@@ -64,7 +76,7 @@ fun TargetTodayWorkouts(recent: List<WorkoutRow>, day: LocalDate, isToday: Boole
         Modifier.padding(top = TARGET_SECTION_GAP - Metrics.space8, bottom = TARGET_SECTION_GAP - TODAY_ROW_GAP),
         verticalArrangement = Arrangement.spacedBy(Metrics.space8),
     ) {
-        Text(if (isToday) "Today's Workouts" else "Workouts", style = NoopType.headline, color = Palette.textPrimary)
+        Text(if (isToday) "Today's Sessions" else "Sessions", style = NoopType.headline, color = Palette.textPrimary)
         if (rows.isEmpty()) {
             Text(
                 if (isToday) "Nothing logged yet today." else "Nothing logged this day.",
@@ -84,14 +96,14 @@ fun TargetTodayWorkouts(recent: List<WorkoutRow>, day: LocalDate, isToday: Boole
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val sport = WorkoutEditing.displaySport(w.sport)
-                Icon(sportIcon(sport), contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+                Icon(quickStartIcon(sport), contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(Metrics.space10))
                 Column(Modifier.weight(1f)) {
-                    Text(sport, style = NoopType.body, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TargetFitText(liftNames.entries.firstOrNull { w.sport == TargetLift.SPORT && kotlin.math.abs(it.key - w.startTs) <= 120 }?.value ?: sport, style = NoopType.body, color = Palette.textPrimary)
                     val start = timeFmt.format(Instant.ofEpochSecond(w.startTs))
                     val span = if (w.endTs > w.startTs) "$start - ${timeFmt.format(Instant.ofEpochSecond(w.endTs))}" else start
-                    val from = if (rowSource == TargetPriority.Source.APP) " · ${TargetSources.HEALTH_CONNECT}" else ""
-                    Text("${duration(w)} · $span$from", style = NoopType.caption, color = Palette.textSecondary, maxLines = 1)
+                    val from = if (w.source == HC_WORKOUTS) " · ${TargetSources.HEALTH_CONNECT}" else ""
+                    Text("${duration(w)} · $span$from", style = NoopType.caption, color = Palette.textSecondary)
                 }
                 w.energyKcal?.let {
                     Spacer(Modifier.width(Metrics.space8))

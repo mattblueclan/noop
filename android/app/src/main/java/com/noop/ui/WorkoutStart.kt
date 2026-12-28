@@ -82,6 +82,10 @@ fun StartWorkoutSheet(vm: AppViewModel, onDismiss: () -> Unit) {
     }
 
     if (showLiveWorkout) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { TargetWorkoutWindow.open(); onDismiss() } // fork: one host (TargetWorkoutHost.kt)
+        return
+    }
+    if (false) { // fork: was showLiveWorkout
         Dialog(
             onDismissRequest = { showLiveWorkout = false; onDismiss() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -294,7 +298,8 @@ fun WorkoutStartSection(vm: AppViewModel, onAdd: () -> Unit) {
 
     // The full-screen live workout overlay (#238). A plain full-screen Dialog so it floats over
     // whichever screen launched it. Dismiss just hides it; End (inside) stops the workout.
-    if (showLiveWorkout && activeWorkout != null) {
+    if (showLiveWorkout && activeWorkout != null) androidx.compose.runtime.LaunchedEffect(Unit) { showLiveWorkout = false; TargetWorkoutWindow.open() } // fork
+    if (false) { // fork: was showLiveWorkout && activeWorkout != null
         Dialog(
             onDismissRequest = { showLiveWorkout = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),

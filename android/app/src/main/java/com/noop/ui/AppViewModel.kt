@@ -1754,8 +1754,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (w.gpsEnabled && !NoopPrefs.backgroundConnection(appContext)) {
             WhoopConnectionService.stop(appContext)
         }
-        val samples = w.samples
-        if (samples.size < 2 && track.size < 2) {
+        val samples = TargetWorkoutSave.usable(w.samples, (System.currentTimeMillis() - w.startMs - w.pausedDurationMs) / 1000L) // fork: patchy live HR is re-scored from the strap's own
+        if (false) { // fork: was samples.size < 2 && track.size < 2; a finished session is always kept
             // Workouts & GPS test mode: record WHY a session vanished (too short / no track), tagged .workouts.
             emitWorkoutsTrace {
                 com.noop.analytics.WorkoutsTrace.sessionLine(
@@ -1835,7 +1835,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // at full resolution NOW (the HR export keeps workout-window samples un-decimated), instead
             // of only after the next strap offload sync. IGNORE-on-conflict makes a later sync of the
             // same seconds a no-op.
-            runCatching { if (samples.isNotEmpty()) repository.insertHr(samples) }
+            runCatching { if (w.samples.isNotEmpty()) repository.insertHr(w.samples) } // fork: every reading, even when too patchy to score
+            if (saved && samples.isEmpty()) rescoreAfterEdit() // fork: score it from the strap's stored readings
             // The Workouts screen collects this list even while the live capture sheet is open. Refresh
             // after the row and HR are persisted so its sessions, stats and first-workout empty state
             // update without leaving and re-entering the screen.
@@ -2609,6 +2610,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // snapshot so an OS kill mid-session can still be ended + saved (#529). Order matters: a live GPS
         // session wins; the non-GPS path only fills in when [_activeWorkout] is still null.
         rehydrateActiveNonGpsWorkout()
+        viewModelScope.launch(Dispatchers.IO) { if (runCatching { com.noop.data.TargetLiftRepair.runOnce(appContext, repository, deviceId, _today.value?.restingHr) }.getOrDefault(0) > 0) loadWorkouts() } // fork
     }
 
     /** Flip auto-sync. Persists and, on enable, kicks an immediate import; thereafter it catches up on

@@ -19,11 +19,14 @@ class TargetPriorityTest {
         assertNull(TargetPriority.pick(Source.WHOOP, 0.0, null))
     }
 
-    @Test fun workoutListsAreTakenWholeFromOneSource() {
-        assertEquals(listOf("lift") to Source.WHOOP, TargetPriority.pickList(Source.WHOOP, listOf("lift"), listOf("walk")))
-        assertEquals(listOf("walk") to Source.APP, TargetPriority.pickList(Source.WHOOP, emptyList(), listOf("walk")))
-        assertEquals(listOf("walk") to Source.APP, TargetPriority.pickList(Source.APP, listOf("lift"), listOf("walk")))
-        assertEquals(listOf("lift") to Source.WHOOP, TargetPriority.pickList(Source.APP, listOf("lift"), emptyList()))
+    @Test fun everySessionIsListedAndADoubleRecordedOneOnlyOnce() {
+        fun w(start: Long, end: Long, source: String) = WorkoutRow("d", start, end, "Walking", source)
+        val lift = w(1_000, 4_000, "manual")
+        val same = w(1_100, 3_900, "health-connect")
+        val walk = w(9_000, 9_900, "health-connect")
+        assertEquals(listOf(lift, walk), TargetPriority.mergeSessions(Source.WHOOP, listOf(lift), listOf(same, walk)))
+        assertEquals(listOf(same, walk), TargetPriority.mergeSessions(Source.APP, listOf(lift), listOf(same, walk)))
+        assertEquals(listOf(walk), TargetPriority.mergeSessions(Source.WHOOP, emptyList(), listOf(walk)))
     }
 
     @Test fun perAppStoreKeepsAppsApartAndAveragesOnlyWithinOne() {

@@ -116,7 +116,7 @@ private fun ExerciseBrowser(
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 placeholder = { Text("Search or type a new exercise") }, modifier = Modifier.fillMaxWidth(),
             )
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+            if (query.isNotBlank() || group != null || equipment != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Metrics.space6)) {
                 TargetChip("All muscles", group == null) { group = null }
                 TargetExercises.Group.entries.forEach { g -> TargetChip(g.label, group == g) { group = if (group == g) null else g } }
             }
@@ -143,6 +143,7 @@ private fun ExerciseBrowser(
                     }
                 }
             }
+            if (query.isBlank() && group == null && equipment == null) item { TargetMuscleGrid(items) { group = it } }
             if (recent.isNotEmpty()) {
                 item { SectionLabel("Recent") }
                 items(recent, key = { "r" + it.id }) { ExerciseRow(it, onTap, onEdit) }
@@ -167,6 +168,9 @@ private fun ExerciseRow(item: TargetExercises.Item, onTap: (TargetExercises.Item
         Modifier.fillMaxWidth().clickable { onTap(item) }.padding(vertical = Metrics.space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val lit = TargetMuscleArt.litOf(item.name, item.primary, item.secondary)
+        TargetMuscleThumb(lit, TargetMuscleArt.viewOf(lit.main.firstOrNull()))
+        Spacer(Modifier.width(Metrics.space12))
         Column(Modifier.weight(1f)) {
             Text(item.name, style = NoopType.body, color = Palette.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(item.subtitle.ifEmpty { null }, if (item.setCount > 0) "${item.setCount} sets logged" else null).joinToString(" · ")

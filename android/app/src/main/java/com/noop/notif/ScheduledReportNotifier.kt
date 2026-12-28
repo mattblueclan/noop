@@ -221,7 +221,7 @@ object ScheduledReportNotifier {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        NotificationManagerCompat.from(context).notify(id, n)
+        TargetNotify.send(context, id, n) // fork
     }
 
     private fun ensureChannel(context: Context) {

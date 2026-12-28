@@ -156,6 +156,7 @@ object AutoWorkoutDetector {
         }
 
         for (sample in seg) {
+            if (spanStart != null && sample.ts - maxOf(spanEnd, dipStart ?: 0L) > mergeGapS) closeSpan() // fork: no readings (strap off) ends a bout; it used to bridge the whole night
             val elevated = sample.bpm >= floor
             if (elevated) {
                 if (spanStart == null) spanStart = sample.ts

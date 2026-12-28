@@ -43,6 +43,25 @@ const val TARGET_SMART_BOUT = true
 object TargetBout {
     const val CHOICES = 3
 
+    /** Extra history the scan reads before its two days, so a bout near the edge is seen whole. */
+    const val EDGE_SEC = 12 * 3_600L
+
+    /**
+     * Whether a detected bout may be suggested. It must START inside the scan's two days: the scan's edge
+     * moves with the clock, so a bout lying across it had a new start on every scan, and neither a dismissal
+     * nor the workout already saved for it matched. And it must not mostly overlap a span the user dismissed:
+     * a bout's ends move as more heart rate syncs, and upstream only matched the exact same seconds.
+     */
+    fun offer(startSec: Long, endSec: Long, scanFromSec: Long, dismissedTokens: Set<String>): Boolean {
+        if (startSec < scanFromSec) return false
+        return dismissedTokens.none { t ->
+            val s = t.substringBefore(':').toLongOrNull() ?: return@none false
+            val e = t.substringAfter(':').toLongOrNull() ?: return@none false
+            val overlap = minOf(e, endSec) - maxOf(s, startSec)
+            overlap > 0 && overlap * 2 >= minOf(e - s, endSec - startSec)
+        }
+    }
+
     fun suggestions(
         context: Context,
         workouts: List<WorkoutRow>,

@@ -16,7 +16,7 @@ import com.noop.ui.NoopPrefs
  *    ahead of the strap's; WHOOP first puts it behind, so it only fills a day the strap has no night for.
  *  - HRV, resting HR, steps: Today's Key Metrics tiles, from the strap's day row and the app's own
  *    figures ([TargetHcBySource]). Recovery itself is unchanged: it is computed from the strap's night.
- *  - Workouts: Today's workout list (strap/Target sessions vs Health Connect sessions, per day).
+ *  - Workouts: Today's workout list (both sources' sessions; the primary's copy wins when both recorded one).
  */
 object TargetPriority {
 
@@ -73,11 +73,17 @@ object TargetPriority {
         }
     }
 
-    /** Which list of a day's workouts to show: the primary's when it has any, else the other's. */
-    fun <T> pickList(primary: Source, whoop: List<T>, app: List<T>): Pair<List<T>, Source> =
-        if (primary == Source.WHOOP) {
-            if (whoop.isNotEmpty() || app.isEmpty()) whoop to Source.WHOOP else app to Source.APP
-        } else {
-            if (app.isNotEmpty() || whoop.isEmpty()) app to Source.APP else whoop to Source.WHOOP
+    /**
+     * A day's sessions from both sources: everything the primary recorded, plus the other's sessions that
+     * don't mostly overlap one of those (the same workout recorded twice is listed once).
+     */
+    fun mergeSessions(primary: Source, whoop: List<WorkoutRow>, app: List<WorkoutRow>): List<WorkoutRow> {
+        val (first, second) = if (primary == Source.WHOOP) whoop to app else app to whoop
+        return first + second.filterNot { s ->
+            first.any { p ->
+                val overlap = minOf(p.endTs, s.endTs) - maxOf(p.startTs, s.startTs)
+                overlap > 0 && overlap * 2 >= minOf(p.endTs - p.startTs, s.endTs - s.startTs)
+            }
         }
+    }
 }

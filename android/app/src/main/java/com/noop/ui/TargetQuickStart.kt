@@ -233,19 +233,17 @@ fun TargetQuickStart(vm: AppViewModel) {
     LaunchedEffect(Unit) { if (vm.workouts.value.isEmpty()) vm.loadWorkouts() }
     remember { TargetActivityCatalog.load(context) }
 
-    var showLive by remember { mutableStateOf(false) }
-    var showLift by remember { mutableStateOf(false) }
     val liftLive by TargetLiftController.live.collectAsStateWithLifecycle()
     var pendingGps by remember { mutableStateOf<Sport?>(null) }
 
     val startWithGps = rememberRequestLocation { granted ->
         pendingGps?.let { vm.startWorkout(it, gpsEnabled = granted) }
         pendingGps = null
-        showLive = true
+        TargetWorkoutWindow.open()
     }
 
     fun start(sport: Sport) {
-        if (active != null) { if (liftLive != null) showLift = true else showLive = true; return }
+        if (active != null) { TargetWorkoutWindow.open(); return }
         RecentSportsPrefs.record(context, sport.name)
         TargetPlaces.record(context, sport.name)
         if (sport.isDistanceSport) {
@@ -253,7 +251,7 @@ fun TargetQuickStart(vm: AppViewModel) {
             startWithGps()
         } else {
             vm.startWorkout(sport, gpsEnabled = false)
-            showLive = true
+            TargetWorkoutWindow.open()
         }
     }
 
@@ -265,23 +263,13 @@ fun TargetQuickStart(vm: AppViewModel) {
                 icon = quickStartIcon(w.sport.name),
                 highlighted = true,
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { if (liftLive != null) showLift = true else showLive = true },
+                onClick = { TargetWorkoutWindow.open() },
             )
         }
         QuickStartGrid(QuickStartKind.ACTIVITY, workouts, active?.sport?.name) { start(it) }
         Spacer(Modifier.size(TARGET_SECTION_GAP - Metrics.space8 * 2))
         // Start Workout…: the most-used lifting routines, topped up with workout types (TargetLiftLog.kt).
-        TargetWorkoutGrid(vm, workouts, active?.sport?.name, onOpenSession = { showLift = true }) { start(it) }
-    }
-    if (showLift) TargetLiftSessionDialog(vm, onClose = { showLift = false })
-
-    if (showLive) {
-        Dialog(
-            onDismissRequest = { showLive = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            LiveWorkoutScreen(vm = vm, onClose = { showLive = false })
-        }
+        TargetWorkoutGrid(vm, workouts, active?.sport?.name, onOpenSession = { TargetWorkoutWindow.open() }) { start(it) }
     }
 }
 
@@ -317,9 +305,9 @@ private fun QuickStartGrid(kind: QuickStartKind, workouts: List<WorkoutRow>, act
                 .padding(horizontal = Metrics.space6, vertical = Metrics.space4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.textPrimary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Metrics.space4))
-            Text("Edit", style = NoopType.subhead, color = Palette.accent)
+            Text("Edit", style = NoopType.subhead, color = Palette.textPrimary)
         }
     }
     FlowRow(
@@ -371,6 +359,8 @@ internal fun QuickStartTile(
     caption: String? = null,
     /** Shown in a small pop-up while the tile is held; the tile itself never changes size. */
     detail: String? = null,
+    /** Shown in place of the icon (a routine's muscle picture). */
+    picture: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(Metrics.cornerSm)
@@ -379,7 +369,7 @@ internal fun QuickStartTile(
     if (holding && detail != null) TargetHoldPopup(detail)
     Row(
         modifier = modifier
-            .heightIn(min = 56.dp) // room for a reason line, so every tile is the same height
+            .heightIn(min = 66.dp) // room for a reason line, so every tile is the same height
             .background(if (highlighted) Palette.accent else Palette.surfaceRaised, shape)
             .border(1.dp, if (highlighted) Palette.accent else Palette.hairline, shape)
             // Watches the press without consuming it: the pop-up closes the moment the finger lifts.
@@ -400,14 +390,16 @@ internal fun QuickStartTile(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val ink = if (highlighted) Palette.surfaceBase else Palette.textPrimary
-        Icon(icon, contentDescription = null, tint = if (highlighted) ink else Palette.accent, modifier = Modifier.size(22.dp))
+        if (picture != null) picture() else Icon(icon, contentDescription = null, tint = if (highlighted) ink else Palette.accent, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(Metrics.space8))
         // A single long word ("Weightlifting") would otherwise break mid-word on a half-width tile.
         val longWord = label.split(' ').any { it.length > 11 }
         Column {
-            Text(label, style = if (longWord) NoopType.subhead else NoopType.body, color = ink, maxLines = if (caption != null) 1 else 2, overflow = TextOverflow.Ellipsis)
+            // One line that shrinks to fit when a reason sits under it (or it is one long word); else it may wrap.
+            if (caption != null || ' ' !in label) TargetFitText(label, style = if (longWord) NoopType.subhead else NoopType.body, color = ink)
+            else Text(label, style = if (longWord) NoopType.subhead else NoopType.body, color = ink)
             if (caption != null) {
-                Text(caption, style = NoopType.caption, color = if (highlighted) ink else Palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TargetFitText(caption, style = NoopType.caption, color = if (highlighted) ink else Palette.textSecondary)
             }
         }
     }

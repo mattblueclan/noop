@@ -194,7 +194,7 @@ object BatteryAlertNotifier {
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_RUNTIME, n)
+            TargetNotify.send(context, NOTIF_ID_RUNTIME, n) // fork
         }
     }
 
@@ -244,7 +244,7 @@ object BatteryAlertNotifier {
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_STALE, n)
+            TargetNotify.send(context, NOTIF_ID_STALE, n) // fork
             // Persist AFTER posting, keyed on the reading, so a failed notify retries next open.
             NoopPrefs.setBatteryStaleAlertedTs(context, lastTsSec)
         }
@@ -274,7 +274,7 @@ object BatteryAlertNotifier {
                     .setCategory(NotificationCompat.CATEGORY_STATUS)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .build()
-                NotificationManagerCompat.from(context).notify(NOTIF_ID_LOW, n)
+                TargetNotify.send(context, NOTIF_ID_LOW, n) // fork
             }
             if (decision.fireFull) {
                 val n = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -286,7 +286,7 @@ object BatteryAlertNotifier {
                     .setCategory(NotificationCompat.CATEGORY_STATUS)
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                     .build()
-                NotificationManagerCompat.from(context).notify(NOTIF_ID_FULL, n)
+                TargetNotify.send(context, NOTIF_ID_FULL, n) // fork
             }
             // #514: the strap has dropped below 100% — pull the stale "fully charged" note so it
             // can't linger after the cell discharges. cancel() covers a posted notification; a
@@ -348,7 +348,7 @@ object BatteryAlertNotifier {
                 // take for itself. So: same channel, PRIORITY_HIGH, no DND bypass.
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_CRITICAL, n)
+            TargetNotify.send(context, NOTIF_ID_CRITICAL, n) // fork
         }
     }
 
@@ -407,7 +407,7 @@ object BatteryAlertNotifier {
                 // Swift `.timeSensitive` request; no DND bypass is taken.
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_BEDTIME, n)
+            TargetNotify.send(context, NOTIF_ID_BEDTIME, n) // fork
         }
     }
 

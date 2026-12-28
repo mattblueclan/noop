@@ -264,14 +264,14 @@ private suspend fun autoDetectCandidate(
     days: List<DailyMetric>,
 ): AutoWorkoutDetector.DetectedWorkout? {
     val nowSec = System.currentTimeMillis() / 1000
-    val fromSec = nowSec - AUTO_DETECT_DAYS_BACK * 86_400L
+    val fromSec = nowSec - AUTO_DETECT_DAYS_BACK * 86_400L - TargetBout.EDGE_SEC // fork: a margin, so no bout is cut by the window's moving edge
     val repo = viewModel.repo
 
     // #767/#717: read HR over the ACTIVE-strap UNION, not the hardcoded "my-whoop" id. A live-BLE strap
     // banks its raw under its OWN fresh id ("whoop-<uuid>", #908), so a read pinned to "my-whoop" finds
     // NOTHING and auto-detect goes silent — even though sleep/charge (which read the union) keep working.
     // Mirrors iOS Repository.autoDetectCandidate(), which reads the hrSamples(from:to:) union.
-    val hr = repo.hrSamplesUnion(viewModel.deviceId, fromSec, nowSec, limit = 200_000)
+    val hr = repo.hrSamplesUnion(viewModel.deviceId, fromSec, nowSec, limit = 400_000)
     if (hr.size < 2) return null
 
     // Resting HR: most recent nightly RHR in history, else the detector's own default (60). Byte-faithful
@@ -283,12 +283,12 @@ private suspend fun autoDetectCandidate(
     // add Android's Health Connect lane. Reusing the product's cross-source collapse prevents mirrored
     // imports from inflating shadow labels while retaining every genuinely distinct activity.
     val savedRows = mergeAutoDetectSavedRows(
-        whoopRows = repo.workoutsUnion(viewModel.deviceId, fromSec, nowSec),
-        computedRows = repo.detectedWorkoutsUnion(viewModel.deviceId, fromSec, nowSec),
-        appleRows = repo.workouts("apple-health", fromSec, nowSec),
-        healthConnectRows = repo.workouts("health-connect", fromSec, nowSec),
-        liftingRows = repo.workouts(LiftingImporter.SOURCE_ID, fromSec, nowSec),
-        activityFileRows = repo.workouts(ActivityFileImporter.SOURCE_ID, fromSec, nowSec),
+        whoopRows = repo.workoutsUnion(viewModel.deviceId, fromSec - 86_400L, nowSec),
+        computedRows = repo.detectedWorkoutsUnion(viewModel.deviceId, fromSec - 86_400L, nowSec),
+        appleRows = repo.workouts("apple-health", fromSec - 86_400L, nowSec),
+        healthConnectRows = repo.workouts("health-connect", fromSec - 86_400L, nowSec),
+        liftingRows = repo.workouts(LiftingImporter.SOURCE_ID, fromSec - 86_400L, nowSec),
+        activityFileRows = repo.workouts(ActivityFileImporter.SOURCE_ID, fromSec - 86_400L, nowSec),
     )
     val saved = savedRows.map { it.startTs to it.endTs }
 
@@ -351,5 +351,6 @@ private suspend fun autoDetectCandidate(
         .distinct()
     return candidates
         .filterNot { AutoWorkoutPrefs.isDismissed(it, legacyDismissed, detectedDismissed) }
+        .filter { TargetBout.offer(it.startSec, it.endSec, nowSec - AUTO_DETECT_DAYS_BACK * 86_400L, legacyDismissed) } // fork
         .maxByOrNull { it.startSec }
 }

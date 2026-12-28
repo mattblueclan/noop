@@ -206,7 +206,7 @@ object CoachBriefScheduler {
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID, n)
+            com.noop.notif.TargetNotify.send(context, NOTIF_ID, n) // fork
         }
     }
 
@@ -229,7 +229,7 @@ object CoachBriefScheduler {
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID_UNAVAILABLE, n)
+            com.noop.notif.TargetNotify.send(context, NOTIF_ID_UNAVAILABLE, n) // fork
         }
     }
 

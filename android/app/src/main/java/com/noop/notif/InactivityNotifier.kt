@@ -53,7 +53,7 @@ object InactivityNotifier {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID, n)
+            TargetNotify.send(context, NOTIF_ID, n) // fork
         }
     }
 

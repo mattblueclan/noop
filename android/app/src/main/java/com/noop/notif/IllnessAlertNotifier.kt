@@ -89,7 +89,7 @@ object IllnessAlertNotifier {
                 .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
-            NotificationManagerCompat.from(context).notify(NOTIF_ID, n)
+            TargetNotify.send(context, NOTIF_ID, n) // fork
             NoopPrefs.setIllnessLastNotifiedDay(context, today)
         }
     }

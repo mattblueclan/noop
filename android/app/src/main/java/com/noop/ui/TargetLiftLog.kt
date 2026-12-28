@@ -104,6 +104,14 @@ fun TargetWorkoutGrid(
     var creating by remember { mutableStateOf(false) }
     var busyWorkout by remember { mutableStateOf(false) }
 
+    // Each routine's exercises, for its picture.
+    var routineLines by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    val muscles = rememberExerciseMuscles(vm.deviceId, revision)
+    LaunchedEffect(routines, revision) {
+        val store = TargetLiftStore.from(context)
+        routineLines = routines.associate { r -> r.id to runCatching { store.routineLines(r.id).map { it.exercise } }.getOrDefault(emptyList()) }
+    }
+
     // Smart order (TargetSmartPick.rankRoutines): rotation, weekday, time of day, place, resting muscles.
     var reasons by remember { mutableStateOf<Map<String, com.noop.data.TargetSmartPick.Pick>>(emptyMap()) }
     var tick by remember { mutableStateOf(0) }
@@ -131,11 +139,7 @@ fun TargetWorkoutGrid(
             }
         }
     }
-    // Rebuild a session after a relaunch, and close it if its workout is ended from elsewhere.
-    LaunchedEffect(active == null) {
-        if (active != null) TargetLiftController.resume(context, vm)
-        else if (TargetLiftController.live.value != null) TargetLiftController.workoutEnded(context)
-    }
+    // Resuming after a relaunch and closing with the workout: TargetWorkoutHost.
 
     fun startRoutine(id: String?) {
         when {
@@ -162,9 +166,9 @@ fun TargetWorkoutGrid(
                 .padding(horizontal = Metrics.space6, vertical = Metrics.space4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.textPrimary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Metrics.space4))
-            Text("Manage", style = NoopType.subhead, color = Palette.accent)
+            Text("Manage", style = NoopType.subhead, color = Palette.textPrimary)
         }
     }
     FlowRow(
@@ -174,7 +178,8 @@ fun TargetWorkoutGrid(
         maxItemsInEachRow = 2,
     ) {
         topRoutines.forEach { r ->
-            QuickStartTile(r.name, Icons.Filled.FitnessCenter, live?.session?.programId == r.id, Modifier.weight(1f), caption = reasons[r.id]?.reason, detail = reasons[r.id]?.detail) {
+            QuickStartTile(r.name, Icons.Filled.FitnessCenter, live?.session?.programId == r.id, Modifier.weight(1f), caption = reasons[r.id]?.reason, detail = reasons[r.id]?.detail,
+                picture = { TargetRoutineThumb(routineLines[r.id].orEmpty(), muscles, 46.dp, 46.dp) }) {
                 startRoutine(r.id)
             }
         }
@@ -198,7 +203,7 @@ fun TargetWorkoutGrid(
                         Text("Routines", style = NoopType.footnote, color = Palette.textSecondary, modifier = Modifier.padding(vertical = Metrics.space4))
                     }
                     items(routines, key = { it.id }) { r ->
-                        SelectRow(r.name, Icons.Filled.FitnessCenter) { selecting = false; startRoutine(r.id) }
+                        SelectRow(r.name, Icons.Filled.FitnessCenter, { TargetRoutineThumb(routineLines[r.id].orEmpty(), muscles, 54.dp, 45.dp) }) { selecting = false; startRoutine(r.id) }
                     }
                     item { SelectRow(if (routines.isEmpty()) "Create a routine" else "New routine", Icons.Filled.Add) { selecting = false; creating = true } }
                     item { SelectRow("Empty lifting session", Icons.Filled.FitnessCenter) { selecting = false; startRoutine(null) } }
@@ -229,12 +234,12 @@ fun TargetWorkoutGrid(
 }
 
 @Composable
-private fun SelectRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun SelectRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Metrics.space10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+        if (picture != null) picture() else Icon(icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(Metrics.space12))
         Text(label, style = NoopType.body, color = Palette.textPrimary)
     }
@@ -295,8 +300,22 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
     var showExercises by remember { mutableStateOf(false) } // fork: exercise library
     var logging by remember { mutableStateOf(false) }
 
+    var routineInfo by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var routineLines by remember { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
+    val muscles = rememberExerciseMuscles(vm.deviceId, revision to showExercises)
+
     LaunchedEffect(revision) {
         routines = runCatching { store.routines(vm.deviceId) }.getOrDefault(emptyList())
+        routineInfo = runCatching {
+            val past = store.recentSessions(vm.deviceId, 500).groupBy { it.programId }
+            routines.associate { r ->
+                val lines = store.routineLines(r.id)
+                routineLines = routineLines + (r.id to lines.map { it.exercise })
+                val done = past[r.id].orEmpty()
+                val last = done.maxOfOrNull { it.startTs }?.let { Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).toLocalDate() }
+                r.id to TargetRoutineInfo.line(lines, TargetRoutineInfo.minutes(lines, done, TargetLiftPlus.defaultRest(context)), TargetRoutineInfo.lastDone(last, java.time.LocalDate.now()))
+            }
+        }.getOrDefault(emptyMap())
         val recent = runCatching { store.recentSessions(vm.deviceId, 40) }.getOrDefault(emptyList())
         val withSets = recent.map { s -> s to runCatching { store.sets(s.id) }.getOrDefault(emptyList()) }
         sessions = withSets.mapIndexed { i, (s, sets) ->
@@ -327,7 +346,12 @@ private fun TargetLiftLogDialog(vm: AppViewModel, onClose: () -> Unit) {
             items(routines, key = { it.id }) { r ->
                 NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { editing = r }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.name, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                        TargetRoutineThumb(routineLines[r.id].orEmpty(), muscles, 72.dp, 60.dp)
+                        Spacer(Modifier.width(Metrics.space12))
+                        Column(Modifier.weight(1f)) {
+                            Text(r.name, style = NoopType.body, color = Palette.textPrimary)
+                            routineInfo[r.id]?.let { Text(it, style = NoopType.footnote, color = Palette.textSecondary) }
+                        }
                         Icon(Icons.Filled.Edit, contentDescription = "Edit ${r.name}", tint = Palette.textSecondary)
                     }
                 }
@@ -431,12 +455,15 @@ private fun SessionDetailDialog(vm: AppViewModel, s: SessionSummary, pounds: Boo
     var history by remember { mutableStateOf<String?>(null) }
     val unit = if (pounds) "lb" else "kg"
     val byExercise = s.sets.groupBy { it.exercise }
+    val muscles = rememberExerciseMuscles(deviceId, s.session.id)
+    val lit = litOfSets(s.sets, muscles)
     FullScreen("${s.session.programName ?: "Lifting"} · ${dateLabel(s.session.startTs)}", onClose, actions = {
         IconButton(onClick = { editingSets = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit session", tint = Palette.textSecondary) }
         IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete session", tint = Palette.textSecondary) }
     }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Metrics.space16), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             item { Text(sessionLine(s, pounds), style = NoopType.subhead, color = Palette.textSecondary) }
+            if (!lit.isEmpty) item { NoopCard(padding = Metrics.cardPadding) { TargetBodyMap(lit) } }
             items(byExercise.entries.toList(), key = { it.key }) { (exercise, sets) ->
                 NoopCard(padding = Metrics.cardPadding, modifier = Modifier.clickable { history = exercise }) {
                     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
@@ -548,6 +575,7 @@ fun TargetRoutineEditorDialog(deviceId: String, routine: LiftProgramRow?, onClos
     var editingExercise by remember { mutableStateOf<Pair<TargetExercises.Item?, String>?>(null) }
     var menuFor by remember { mutableStateOf<EditLine?>(null) }
     val exerciseStore = remember { TargetExerciseStore(context) }
+    val muscles = rememberExerciseMuscles(deviceId, lines.map { it.exercise } to (editingExercise == null))
     var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(routine?.id) {
@@ -600,12 +628,14 @@ fun TargetRoutineEditorDialog(deviceId: String, routine: LiftProgramRow?, onClos
                 val gi = TargetLiftPlus.groupIndexes(lines.map { it.exercise }, groups)
                 val g = gi.getOrNull(i)
                 if (g != null && gi.getOrNull(i - 1) != g) {
-                    Text("Superset {'A' + g} · done back to back, rest after the last", style = NoopType.caption, color = Palette.accent,
+                    Text("Superset ${'A' + g} · done back to back, rest after the last", style = NoopType.caption, color = Palette.accent,
                         modifier = Modifier.padding(bottom = Metrics.space4))
                 }
                 NoopCard(padding = Metrics.space12, modifier = if (g != null) Modifier.border(2.dp, Palette.accent.copy(alpha = 0.6f), RoundedCornerShape(Metrics.cardRadius)) else Modifier) {
                     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            TargetExerciseThumb(l.exercise, muscles, 54.dp, 45.dp)
+                            Spacer(Modifier.width(Metrics.space8))
                             Box(Modifier.weight(1f)) {
                                 Row(
                                     Modifier.clip(RoundedCornerShape(Metrics.cornerSm)).clickable(onClickLabel = "Change ${l.exercise}") { menuFor = l },
