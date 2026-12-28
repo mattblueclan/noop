@@ -9,10 +9,18 @@ package com.noop.ui
  */
 object TargetChangelog {
     /** The newest entry's version. */
-    const val VERSION = "12.2.5"
+    const val VERSION = "12.2.6"
 
     /** Newest first. */
     val releases: List<AppChangelog.Release> = listOf(
+        AppChangelog.Release(
+            version = "12.2.6",
+            title = "Target's own release notes",
+            date = "December 2026",
+            items = listOf(
+                "What's New now shows Target's own notes. The changes from 12.2.5 are listed just below.",
+            ),
+        ),
         AppChangelog.Release(
             version = "12.2.5",
             title = "Muscle pictures and a tidier Today",
