@@ -526,13 +526,18 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   front: it lets the 6-hourly import run when due, and reads just the chosen app's last 3 days (sleep, HRV, resting HR),
   every minute while last night is missing, else every 5 minutes. `ingest/TargetMorningWatch.kt` does the same before Target
   is opened, from the first unlock after 04:00: again after 1, 2, 5, 10, then every 15 minutes until the night is stored or 18:00.
+  Checked on the phone 2026-12-29: Health Connect answers while only the strap's foreground service runs, so
+  `READ_HEALTH_DATA_IN_BACKGROUND` is not declared. With the strap link off, the check waits until Target is opened.
 - **Empty Sleep ring** reads "Waiting for Oura" today and "No Oura night" on a past day.
 - **Oura gaps are Oura's:** Dec 22, 25, 26 and 28 have no Oura sleep or overnight HRV in Health Connect at all (checked
   2026-12-29), so Target can't show them. Target can only read what the Oura app shared.
 - **Edit a logged set:** tap its weight or reps. The set's time, the rest countdown and its type stay; records are worked out
   again (`TargetLiftPlus.replay`, also after an undo).
 - **Even gap around the rings:** Today's list had empty rows (update card, no-Recovery notes), each adding 12dp. They are now
-  only added with something to show, and `targetTrimBottom` leaves the same 8dp above the rings card as below it.
+  only added with something to show, and `targetTrimBottom` leaves the same 8dp above the rings card as below it. The title row has a 36dp
+  minimum height, so the card sits at the same spot for the wordmark and for a day's name.
+- **Checked on the phone 2026-12-29:** the gap on three days, the set edit and its record, the timer at 1, 10 and 60 minutes, its
+  card, and the tap back into a lifting session and a minimised activity.
 
 ## Every session (on any device)
 
