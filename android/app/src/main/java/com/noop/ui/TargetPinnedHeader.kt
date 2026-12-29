@@ -48,7 +48,7 @@ private val LIST_SIDE_INSET = 28.dp
  */
 @OptIn(ExperimentalFoundationApi::class)
 fun LazyListScope.targetHeaderItem(content: @Composable LazyItemScope.() -> Unit) {
-    if (TARGET_PIN_HEADER) stickyHeader { content() } else item { content() }
+    if (TARGET_PIN_HEADER) stickyHeader { Box(Modifier.targetTrimBottom(TODAY_ROW_GAP)) { content() } } else item { content() }
 }
 
 /**

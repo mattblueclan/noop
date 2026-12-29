@@ -128,11 +128,24 @@ object TargetSources {
         recovery: Double?,
         strain: Double?,
         rest: Double?,
+        isToday: Boolean = false,
     ): Map<String, String> = mapOf(
         "recovery" to (if (recovery != null) label(sources["recovery"], context) ?: WHOOP else "No WHOOP night"),
         "strain" to (if (strain != null) label(sources["strain"], context) ?: WHOOP else "No WHOOP data"),
-        "sleep_performance" to (if (rest != null) label(sources["sleep_performance"], context) ?: WHOOP else "No night yet"),
+        "sleep_performance" to (if (rest != null) label(sources["sleep_performance"], context) ?: WHOOP else noNightCaption(sleepApp(context), isToday)),
     )
+
+    /** The second app's name when it comes first for sleep, else null. */
+    private fun sleepApp(context: Context): String? =
+        if (!com.noop.data.TargetPriority.sleepAppFirst) null
+        else TargetSleepSource.sourcePackage(context)?.let { TargetSleepSource.appLabel(it) }
+
+    /** Under an empty Sleep ring: names the app the night should come from ([app]; null for the strap). */
+    internal fun noNightCaption(app: String?, isToday: Boolean): String = when {
+        app == null -> "No night yet"
+        isToday -> "Waiting for $app"
+        else -> "No $app night"
+    }
 
     /** Per-day Calories (resting + active) and Burned (active only), each the larger of strap and Health Connect. */
     data class Energy(val total: Map<String, Sourced>, val active: Map<String, Sourced>)

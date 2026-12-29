@@ -512,6 +512,28 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   own. Reset in both editors returns to it, and Edit Key Metrics now lists every hidden tile (upstream left out Body Fat,
   Burned and Activity). Five `// fork` lines in `TodayScreen.kt`.
 
+## Live timer, quicker Oura nights, set edits (built 2026-12-29)
+
+- **Timer beside the clock** (`notif/TargetLiveTimer.kt`): while any activity or workout runs, a silent ongoing notification
+  asks Android 16+ to show it as a Live Update: the Target mark and the time at the top left. Android picks the place (apps
+  can't draw at the upper right) and hides it while Target is on screen; older phones show a normal silent notification.
+  0:45, 25:15, then 1:01 (hours:minutes) from one hour, no leading zero. From 10 to 60 minutes Android's own clock ticks it
+  (same text, no re-posting); otherwise the text is re-posted each second, or each minute after an hour. A tap opens the
+  session (`TargetWorkoutHost.kt`). `POST_PROMOTED_NOTIFICATIONS` is in the `full` manifest. A deliberate exception to quiet
+  notifications.
+- **Oura nights arrive by themselves:** upstream imports from Health Connect only when the view model is created, and the
+  strap link keeps the app alive for days, so nights went missing. `ingest/TargetSleepSync.kt` now runs whenever Target is in
+  front: it lets the 6-hourly import run when due, and reads just the chosen app's last 3 days (sleep, HRV, resting HR),
+  every minute while last night is missing, else every 5 minutes. `ingest/TargetMorningWatch.kt` does the same before Target
+  is opened, from the first unlock after 04:00: again after 1, 2, 5, 10, then every 15 minutes until the night is stored or 18:00.
+- **Empty Sleep ring** reads "Waiting for Oura" today and "No Oura night" on a past day.
+- **Oura gaps are Oura's:** Dec 22, 25, 26 and 28 have no Oura sleep or overnight HRV in Health Connect at all (checked
+  2026-12-29), so Target can't show them. Target can only read what the Oura app shared.
+- **Edit a logged set:** tap its weight or reps. The set's time, the rest countdown and its type stay; records are worked out
+  again (`TargetLiftPlus.replay`, also after an undo).
+- **Even gap around the rings:** Today's list had empty rows (update card, no-Recovery notes), each adding 12dp. They are now
+  only added with something to show, and `targetTrimBottom` leaves the same 8dp above the rings card as below it.
+
 ## Every session (on any device)
 
 1. `git fetch origin` and `git pull --ff-only` (global rule), plus `git fetch upstream`. Report how many
@@ -528,7 +550,7 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   `android/app/src/full/`, `android/app/src/fullDebug/`, `android/.../ui/TargetTheme.kt`,
   `android/.../ui/TargetQuickStart.kt`, `android/.../ui/TargetSportRenames.kt`,
   `android/.../ingest/TargetActivities.kt`, `android/.../data/TargetSleepSource.kt`, `android/.../ingest/TargetSleepImport.kt`,
-  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../ui/TargetLight.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, `android/.../data/TargetAppRecovery.kt`, `.../data/TargetAppRecoveryTest.kt`, `android/.../ui/TargetChangelog.kt`, `.../ui/TargetChangelogTest.kt`, `android/.../ui/TargetTodayDefaults.kt`, `.../ui/TargetTodayDefaultsTest.kt`, `android/.../ui/TargetMuscleArt.kt`, `android/.../ui/TargetLiftDetails.kt`, `android/.../ui/TargetWorkoutHost.kt`, `android/.../ui/TargetFitText.kt`, `android/.../notif/TargetNotify.kt`, `android/.../data/TargetLiftRepair.kt`, `android/app/src/main/res/raw/target_body.txt`, `.../data/TargetLiftRepairTest.kt`, `.../ui/TargetMuscleArtTest.kt`, `.../ui/TargetSessionsTest.kt`, `android/.../ui/TargetInbox.kt`, `android/.../ui/TargetActivityCatalog.kt`, `android/.../ui/TargetPlaces.kt`, `android/.../data/TargetSmartPick.kt`, `android/.../ui/TargetBoutNudge.kt`, `android/.../update/TargetUpdater.kt`, `android/.../ui/TargetUpdateCard.kt`, `.../update/TargetUpdaterTest.kt`, `android/app/src/full/AndroidManifest.xml`, `.../data/TargetSmartPickTest.kt`, `android/.../data/TargetRealNight.kt`, `.../data/TargetRealNightTest.kt`, `.../ui/TargetSmartGridTest.kt`, and the one `@FORK.md`
+  `android/.../ui/TargetPriorityScreen.kt`, `android/.../ui/TargetTiles.kt`, `android/.../data/TargetPriority.kt`, `android/.../data/TargetHcBySource.kt`, `android/.../data/TargetCompare.kt`, `.../data/TargetPriorityTest.kt`, `android/.../ui/TargetSources.kt`, `android/.../ui/TargetDayRoll.kt`, `android/.../ui/TargetLight.kt`, `android/.../data/TargetExercises.kt`, `android/.../ui/TargetExerciseLibrary.kt`, `android/.../data/TargetLiftPlus.kt`, `android/.../ui/TargetLiftHistory.kt`, `android/.../data/TargetLiftLoad.kt`, `android/.../ui/TargetLiftStrain.kt`, `.../data/TargetLiftLoadTest.kt`, `.../data/TargetLiftPlusTest.kt`, `android/app/src/test/.../ui/TargetForkTest.kt`, `.../ui/TargetSourcesTest.kt`, `.../data/TargetSleepSourceTest.kt`, `android/.../data/TargetAppRecovery.kt`, `.../data/TargetAppRecoveryTest.kt`, `android/.../ui/TargetChangelog.kt`, `.../ui/TargetChangelogTest.kt`, `android/.../ui/TargetTodayDefaults.kt`, `.../ui/TargetTodayDefaultsTest.kt`, `android/.../ui/TargetMuscleArt.kt`, `android/.../ui/TargetLiftDetails.kt`, `android/.../ui/TargetWorkoutHost.kt`, `android/.../ui/TargetFitText.kt`, `android/.../notif/TargetNotify.kt`, `android/.../data/TargetLiftRepair.kt`, `android/app/src/main/res/raw/target_body.txt`, `.../data/TargetLiftRepairTest.kt`, `.../ui/TargetMuscleArtTest.kt`, `.../ui/TargetSessionsTest.kt`, `android/.../ui/TargetInbox.kt`, `android/.../ui/TargetActivityCatalog.kt`, `android/.../ui/TargetPlaces.kt`, `android/.../data/TargetSmartPick.kt`, `android/.../ui/TargetBoutNudge.kt`, `android/.../update/TargetUpdater.kt`, `android/.../ui/TargetUpdateCard.kt`, `.../update/TargetUpdaterTest.kt`, `android/app/src/full/AndroidManifest.xml`, `.../data/TargetSmartPickTest.kt`, `android/.../notif/TargetLiveTimer.kt`, `.../notif/TargetLiveTimerTest.kt`, `android/app/src/main/res/drawable/target_ic_stat.xml`, `android/.../ingest/TargetSleepSync.kt`, `android/.../ingest/TargetMorningWatch.kt`, `.../ingest/TargetSleepSyncTest.kt`, `.../ingest/TargetMorningWatchTest.kt`, `android/.../data/TargetRealNight.kt`, `.../data/TargetRealNightTest.kt`, `.../ui/TargetSmartGridTest.kt`, and the one `@FORK.md`
   line at the end of `CLAUDE.md`. Small edits to upstream files: `applicationId` in `android/app/build.gradle.kts`,
   two declaration lines in `PaletteTokens.kt`, one line in `AppRoot.kt` `BrandMark()`, one line in
   `LiquidSky.kt`, two lines in `Theme.kt`, one line each in `ExerciseTypes.kt`, `AppViewModel.kt` and `WorkoutsScreen.kt`, four spots in `TodayScreen.kt`

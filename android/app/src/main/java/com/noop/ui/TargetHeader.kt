@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -97,6 +98,16 @@ fun Modifier.targetPullUp(by: Dp): Modifier = layout { measurable, constraints -
 }
 
 /**
+ * Reports a height [by] shorter than the content, which still draws in full, so what follows sits closer.
+ * On Today's header it cancels the list's row gap: the date line's own inset then leaves the same space
+ * above the rings card as the 8dp below it.
+ */
+fun Modifier.targetTrimBottom(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, (placeable.height - by.roundToPx()).coerceAtLeast(0)) { placeable.place(0, 0) }
+}
+
+/**
  * Fork-only (Target): the Today header's title block. On the current day it shows the live Target mark
  * beside "Target"; on a past day it shows that day's name instead ("Yesterday", "Tuesday"), so it is
  * always clear which day is on screen. The date line sits underneath with the Arrange (customise
@@ -118,7 +129,8 @@ fun TargetHeaderTitle(
     var menuOpen by remember { mutableStateOf(false) }
     val skyShadow = Shadow(color = Color.Black.copy(alpha = if (Palette.isLight) 0f else 0.4f), offset = Offset(0f, 1f), blurRadius = 10f)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // One height for the wordmark and a day's name, so the rings card doesn't move between days.
+        Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
             if (pastDayTitle == null) {
                 TargetLiveMark(vm, size = 30.dp)
                 Spacer(Modifier.width(10.dp))

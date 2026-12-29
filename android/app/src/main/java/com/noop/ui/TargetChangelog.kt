@@ -9,10 +9,22 @@ package com.noop.ui
  */
 object TargetChangelog {
     /** The newest entry's version. */
-    const val VERSION = "12.2.7"
+    const val VERSION = "12.2.8"
 
     /** Newest first. */
     val releases: List<AppChangelog.Release> = listOf(
+        AppChangelog.Release(
+            version = "12.2.8",
+            title = "A timer by the clock, and sleep that arrives by itself",
+            date = "December 2026",
+            items = listOf(
+                "A timer beside the phone's clock while an activity or workout is running, so you can follow it from any other app. Tap it to go back to the session.",
+                "Fix a finished set: tap its weight or reps and type the right number. Its time is kept.",
+                "Nights from a second app, such as Oura, now arrive by themselves. Target looks for last night's sleep from the first time you unlock the phone in the morning and keeps looking until it is there.",
+                "An empty Sleep ring says which app it is waiting for.",
+                "The space above and below the three rings on Today is now the same, on every day.",
+            ),
+        ),
         AppChangelog.Release(
             version = "12.2.7",
             title = "Real nights only, and clearer text",

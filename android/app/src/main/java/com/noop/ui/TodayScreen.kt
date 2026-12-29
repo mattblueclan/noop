@@ -975,7 +975,8 @@ fun TodayScreen(
             isTodaySelected = selectedDayOffset == 0 && !TARGET_NO_CARRY, today = selectedDayKey) // fork: no carry-over
         if (targetNoNight && targetRest?.points?.lastOrNull { it.day == selectedDayKey }?.source != com.noop.data.TargetSleepSource.DEVICE_ID) restScoreForDay = null // fork: a daytime strap "night" is no Sleep score; an app night still is
     }
-    LaunchedEffect(selectedDayKey, selectedDayOffset, restScoreForDay, targetNoNight, today?.recovery, historicalMetric?.recovery) { // fork: Recovery from the app's night (TargetAppRecovery.kt)
+    val targetSleepRevision by com.noop.ingest.TargetSleepSync.revision.collectAsStateWithLifecycle() // fork
+    LaunchedEffect(selectedDayKey, selectedDayOffset, restScoreForDay, targetNoNight, today?.recovery, historicalMetric?.recovery, targetSleepRevision) { // fork: Recovery from the app's night (TargetAppRecovery.kt)
         val strap = (if (selectedDayOffset == 0) today ?: historicalMetric else historicalMetric)?.recovery?.takeIf { !targetNoNight }
         targetAppRecovery = if (strap != null) null else com.noop.data.TargetAppRecovery.forDay(context, selectedDayKey, restScoreForDay)
     }
@@ -1250,6 +1251,7 @@ fun TodayScreen(
         }
     }
     // fork: Today's notes go to the Updates inbox (TargetInbox.kt).
+    val targetUpdateReady = TARGET_UPDATE_CARD && rememberTargetUpdateReady() // fork
     val targetNoScore = selectedDayOffset == 0 && displayMetric?.recovery == null && !chargeLegacyRrGap // fork
     TargetInboxNote(updateStore, TargetInbox.NEEDS_STRAP, selectedDayKey, selectedDayOffset == 0, targetNoScore && scoreState is ScoreState.NeedsStrap && !targetAppNight, scoreStateTitle(scoreState), scoreStateDetail(scoreState)) // fork
     TargetInboxNote(updateStore, TargetInbox.CALIBRATING, selectedDayKey, selectedDayOffset == 0, targetNoScore && scoreState is ScoreState.Calibrating, scoreStateTitle(scoreState), scoreStateDetail(scoreState)) // fork
@@ -1542,7 +1544,7 @@ fun TodayScreen(
         // of the confusion it described rather than less. It also drew as a full-width primary slab above the
         // scores, because the Start-beside-Add row it belongs to collapses to a single weighted child when
         // Today passes no Add. Starting stays on Workouts, the centre FAB and Live meanwhile.
-        if (TARGET_UPDATE_CARD && selectedDayOffset == 0) item { TargetUpdateCard() } // fork: in-app update (TargetUpdateCard.kt)
+        if (targetUpdateReady && selectedDayOffset == 0) item { TargetUpdateCard() } // fork: in-app update (TargetUpdateCard.kt)
         activeWorkout?.let { w ->
             item {
                 WorkoutInProgressCard(workout = w, onReturn = onOpenActiveWorkout)
@@ -1556,7 +1558,7 @@ fun TodayScreen(
         // lead with the "live now, history one import away" note so the empty tiles
         // below are explained rather than just dashed out. A small × dismisses it INTO
         // the Updates inbox (restorable from there). Only anchored to today (offset 0).
-        if (displayMetric?.recovery == null) {
+        if (displayMetric?.recovery == null && (!TARGET_NOTES_TO_INBOX || liveSnap.backfilling || chargeLegacyRrGap)) { // fork: no empty row, it moved the rings down
             item {
             // While the strap is mid-offload, say so, empty tiles read as final otherwise (#77).
             if (liveSnap.backfilling) SyncingHistoryNote(chunks = liveSnap.syncChunksThisSession)
@@ -1743,7 +1745,7 @@ fun TodayScreen(
                                     effortScale = effortScale,
                                     liveTodayStrain = if (targetDayLift != null) effortForDay else if (selectedDayOffset == 0) liveTodayStrain else null, // fork: lifting in Strain
                                     heroSourceLabel = if (TARGET_HIDE_HERO_SOURCE) null else heroSourceLabel, // fork
-                                    targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSrc, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay).let { m -> com.noop.data.TargetAppRecovery.learningCaption(context, targetAppRecovery, displayMetric?.recovery)?.let { m + ("recovery" to it) } ?: m }.let { m -> if (targetDayLift != null) m + ("strain" to (targetLiftCaption(m["strain"], targetHeartEffort, effortForDay, effortScale) ?: "")) else m } else emptyMap(), // fork
+                                    targetCaptions = if (TARGET_SOURCE_LABELS) TargetSources.heroCaptions(context, targetHeroSrc, displayMetric?.recovery, StrainScorer.effectiveEffort(live = if (selectedDayOffset == 0) liveTodayStrain else null, stored = displayMetric?.strain), restScoreForDay, selectedDayOffset == 0).let { m -> com.noop.data.TargetAppRecovery.learningCaption(context, targetAppRecovery, displayMetric?.recovery)?.let { m + ("recovery" to it) } ?: m }.let { m -> if (targetDayLift != null) m + ("strain" to (targetLiftCaption(m["strain"], targetHeartEffort, effortForDay, effortScale) ?: "")) else m } else emptyMap(), // fork
                                     onScoreInfo = { if (it == ScoreSection.REST) onOpenSleep() else openGuide(it) }, // fork: "Sleep ›" opens the Sleep tab
                                     onChargeTap = { showChargeBreakdown = true },
                                     // #1164: today's Rest is provisional while the strap has banked records

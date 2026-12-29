@@ -128,4 +128,16 @@ class TargetLiftPlusTest {
         assertNull(TargetLiftPlus.RunningSet.decode("sess|x|3"))
         assertNull(TargetLiftPlus.RunningSet.decode("sess|notanumber|3|Curl"))
     }
+
+    @Test fun correctingASetReplaysTheSessionsRecords() {
+        val base = TargetLiftPlus.records(listOf(set(100.0, 5)))
+        fun s(id: String, kg: Double, at: Long) = set(kg, 5).copy(id = id, startTs = at - 21, endTs = at)
+        // 110 was a typo for 100: the first set loses its record and the second (105) gains one.
+        val typo = TargetLiftPlus.replay(base, listOf(s("a", 110.0, 10), s("b", 105.0, 20)), true)
+        assertEquals(3, typo.second["a"]!!.size); assertEquals(0, typo.second["b"]!!.size)
+        val fixed = TargetLiftPlus.replay(base, listOf(s("b", 105.0, 20), s("a", 100.0, 10)), true)
+        assertEquals(0, fixed.second["a"]!!.size); assertEquals(3, fixed.second["b"]!!.size)
+        assertEquals(105.0, fixed.first.maxWeightKg!!, 1e-9)
+        assertTrue(TargetLiftPlus.replay(TargetLiftPlus.Records(), listOf(s("a", 110.0, 10), s("b", 120.0, 20)), false).second.isEmpty())
+    }
 }

@@ -1,14 +1,22 @@
 package com.noop.ui
 
+import android.content.ContextWrapper
+import android.content.Intent
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.util.Consumer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.data.HrSample
+import com.noop.notif.TargetLiveTimer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +62,17 @@ fun TargetWorkoutHost(vm: AppViewModel) {
     DisposableEffect(running) {
         if (running) vm.requestRealtimeHr()
         onDispose { if (running) vm.releaseRealtimeHr() }
+    }
+
+    // A tap on the status-bar timer (TargetLiveTimer) opens the session, whether the app was running or not.
+    var launchHandled by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<ComponentActivity>().firstOrNull()
+        val onIntent = Consumer<Intent> { if (it.getBooleanExtra(TargetLiveTimer.EXTRA_OPEN, false)) TargetWorkoutWindow.open() }
+        if (!launchHandled) activity?.intent?.let(onIntent::accept)
+        launchHandled = true
+        activity?.addOnNewIntentListener(onIntent)
+        onDispose { activity?.removeOnNewIntentListener(onIntent) }
     }
 
     if (!open) return

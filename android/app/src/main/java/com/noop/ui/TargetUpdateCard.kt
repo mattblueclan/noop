@@ -38,15 +38,25 @@ import java.io.File
 /** Today shows [TargetUpdateCard] when a newer Target release exists (one `// fork` line in TodayScreen.kt). */
 const val TARGET_UPDATE_CARD = true
 
+private var laterVersion by mutableStateOf<String?>(null)
+
+/** Checks for a newer release and says whether [TargetUpdateCard] has anything to show. Today adds its row
+ *  only then: an empty row still takes the list's gap, which pushed the rings down. */
+@Composable
+fun rememberTargetUpdateReady(): Boolean {
+    val context = LocalContext.current
+    val release by TargetUpdater.available.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { TargetUpdater.check(context, BuildConfig.VERSION_NAME) }
+    val r = release ?: return false
+    return laterVersion != r.version && !TargetUpdater.snoozed(context, r.version)
+}
+
 /** "Target 12.2.3 is ready": Install downloads it and opens Android's installer; Later hides it for that version. */
 @Composable
 fun TargetUpdateCard() {
     val context = LocalContext.current
     val release by TargetUpdater.available.collectAsStateWithLifecycle()
-    var later by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { TargetUpdater.check(context, BuildConfig.VERSION_NAME) }
     val r = release ?: return
-    if (later || TargetUpdater.snoozed(context, r.version)) return
     NoopCard(tint = Palette.accent) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,7 +71,7 @@ fun TargetUpdateCard() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TargetInstallButton(r.version, r.pageUrl)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { TargetUpdater.snooze(context, r.version); later = true }) {
+                TextButton(onClick = { TargetUpdater.snooze(context, r.version); laterVersion = r.version }) {
                     Text("Later", color = Palette.textSecondary)
                 }
             }

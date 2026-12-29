@@ -2610,6 +2610,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // snapshot so an OS kill mid-session can still be ended + saved (#529). Order matters: a live GPS
         // session wins; the non-GPS path only fills in when [_activeWorkout] is still null.
         rehydrateActiveNonGpsWorkout()
+        viewModelScope.launch { _activeWorkout.collect { com.noop.notif.TargetLiveTimer.follow(appContext, it) } } // fork: timer beside the clock (TargetLiveTimer.kt)
         viewModelScope.launch(Dispatchers.IO) { if (runCatching { com.noop.data.TargetLiftRepair.runOnce(appContext, repository, deviceId, _today.value?.restingHr) }.getOrDefault(0) > 0) loadWorkouts() } // fork
     }
 
@@ -2657,6 +2658,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val last = _hcLastSync.value
         val now = System.currentTimeMillis()
         if (!force && last != 0L && now - last < intervalMs) return
+        if (!com.noop.ingest.TargetSleepSync.claimFullImport(now) && !force) return // fork: also called on every return to the app (TargetSleepSync.kt)
         viewModelScope.launch {
             val ran = withContext(Dispatchers.IO) {
                 if (HealthConnectImporter.sdkStatus(appContext) != HealthConnectClient.SDK_AVAILABLE) {

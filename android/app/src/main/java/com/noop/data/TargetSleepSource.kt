@@ -5,6 +5,8 @@ import com.noop.analytics.AnalyticsEngine
 import com.noop.ui.NoopPrefs
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Fork: Target's "Sleep source" setting (FORK.md, "Oura for sleep").
@@ -165,14 +167,39 @@ object TargetSleepSource {
     )
 
     /** Replace every stored row under [DEVICE_ID] with [nights]' main nights. */
-    suspend fun replaceStored(repo: WhoopRepository, nights: List<Night>) {
+    suspend fun replaceStored(repo: WhoopRepository, nights: List<Night>): Unit = storeLock.withLock {
         clearStored(repo)
         val main = mainNights(nights)
-        if (main.isEmpty()) return
+        if (main.isEmpty()) return@withLock
         repo.upsertDevice(DEVICE_ID, name = "Sleep (Health Connect)")
         repo.upsertSleepSessions(main.map(::sessionRow))
         repo.upsertDailyMetrics(main.map(::dailyRow))
     }
+
+    private val storeLock = Mutex()
+
+    /**
+     * Add or update just the days in [nights] (a read of the last few days), leaving older nights alone.
+     * A night already stored as it is now is not written again. True when anything was stored.
+     */
+    suspend fun storeRecent(repo: WhoopRepository, nights: List<Night>): Boolean = storeLock.withLock {
+        var changed = false
+        for (n in mainNights(nights)) {
+            val row = sessionRow(n)
+            val old = repo.sleepSessionsForDevice(DEVICE_ID, n.startTs - 2 * 86_400L, n.endTs + 86_400L)
+                .filter { localDay(it.endTs) == n.day || overlaps(it, row) }
+            if (old.size == 1 && sameNight(old[0], row)) continue
+            old.forEach { repo.deleteSleepSessionRowOnly(it) }
+            if (!changed) repo.upsertDevice(DEVICE_ID, name = "Sleep (Health Connect)")
+            repo.upsertSleepSessions(listOf(row))
+            repo.upsertDailyMetrics(listOf(dailyRow(n)))
+            changed = true
+        }
+        changed
+    }
+
+    internal fun sameNight(a: SleepSession, b: SleepSession): Boolean =
+        a.startTs == b.startTs && a.endTs == b.endTs && a.efficiency == b.efficiency && a.stagesJSON == b.stagesJSON
 
     /** Remove every row stored under [DEVICE_ID] (switching the sleep source back to the strap). */
     suspend fun clearStored(repo: WhoopRepository) {

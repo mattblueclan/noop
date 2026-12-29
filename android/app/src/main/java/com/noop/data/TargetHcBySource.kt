@@ -79,7 +79,28 @@ object TargetHcBySource {
 
         fun save(context: Context) {
             if (steps.isEmpty() && rhr.isEmpty() && hrv.isEmpty() && nightHrv.isEmpty()) return
-            runCatching { write(context, mergeInto(load(context))) }
+            runCatching { synchronized(TargetHcBySource) { write(context, mergeInto(load(context))) } }
+        }
+
+        /**
+         * Store a read of only the last few days of ONE app ([com.noop.ingest.TargetSleepSync]): each collected
+         * day's figure for that app replaces the stored one, and every other day and app keeps its own.
+         * True when something changed.
+         */
+        fun saveRecent(context: Context): Boolean = runCatching {
+            synchronized(TargetHcBySource) {
+                val stored = load(context)
+                val merged = overlay(stored)
+                (merged != stored).also { if (it) write(context, merged) }
+            }
+        }.getOrDefault(false)
+
+        internal fun overlay(stored: Map<String, Day>): Map<String, Day> {
+            val fresh = mergeInto(emptyMap())
+            return stored + fresh.mapValues { (d, n) ->
+                val old = stored[d] ?: Day()
+                Day(old.steps + n.steps, old.restingHr + n.restingHr, old.hrv + n.hrv, old.nightHrv + n.nightHrv)
+            }
         }
     }
 
@@ -118,7 +139,7 @@ object TargetHcBySource {
     /** Today's per-app steps from the live top-up, so the tile follows the count between imports. */
     fun recordTodaySteps(context: Context, day: String, bySource: Map<String, Long>) {
         if (bySource.isEmpty()) return
-        runCatching {
+        runCatching { synchronized(this) {
             val all = load(context).toMutableMap()
             val old = all[day] ?: Day()
             // Never lower a stored app's count from a partial read.
@@ -126,7 +147,7 @@ object TargetHcBySource {
             for ((pkg, n) in bySource) merged[pkg] = maxOf(merged[pkg] ?: 0L, n)
             all[day] = old.copy(steps = merged)
             write(context, all)
-        }
+        } }
     }
 
     private fun write(context: Context, days: Map<String, Day>) {

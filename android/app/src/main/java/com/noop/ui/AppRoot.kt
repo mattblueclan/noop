@@ -510,6 +510,7 @@ object BottomBarStyleStore {
 fun AppRoot(viewModel: AppViewModel = viewModel()) {
     val nav = rememberNavController()
     TargetWorkoutHost(viewModel) // fork: the live session screen, kept open across rotation (TargetWorkoutHost.kt)
+    com.noop.ingest.TargetSleepWatch(viewModel) // fork: picks up new Oura nights while the app is in front (TargetSleepSync.kt)
 
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route

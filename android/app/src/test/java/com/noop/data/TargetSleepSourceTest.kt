@@ -147,4 +147,27 @@ class TargetSleepSourceTest {
         val out = TargetSleepSource.overlaySessions(listOf(strapNight), listOf(appSame, appMissed))
         assertEquals(setOf(strapNight, appMissed), out.toSet())
     }
+
+    @Test fun anUnchangedNightIsRecognisedAndARevisedOneIsNot() {
+        val n = night("2026-12-06", 1_000_000, 8.0, light = 240.0, deep = 90.0)
+        val row = TargetSleepSource.sessionRow(n)
+        assertTrue(TargetSleepSource.sameNight(row, TargetSleepSource.sessionRow(n)))
+        assertTrue(!TargetSleepSource.sameNight(row, TargetSleepSource.sessionRow(n.copy(endTs = n.endTs + 60))))
+        assertTrue(!TargetSleepSource.sameNight(row, TargetSleepSource.sessionRow(n.copy(deepMin = 95.0))))
+    }
+
+    @Test fun aRecentReadReplacesOnlyItsOwnAppAndDays() {
+        val oura = "com.ouraring.oura"
+        val stored = mapOf(
+            "2026-12-20" to TargetHcBySource.Day(steps = mapOf(oura to 5L), nightHrv = mapOf(oura to 30.0)),
+            "2026-12-28" to TargetHcBySource.Day(steps = mapOf("fit" to 2000L), hrv = mapOf("fit" to 50.0, oura to 1.0)),
+        )
+        val got = TargetHcBySource.Collector().apply {
+            hrv("2026-12-28", oura, 20.0); hrv("2026-12-28", oura, 24.0); nightHrv("2026-12-29", oura, 21.0)
+        }.overlay(stored)
+        assertEquals(stored["2026-12-20"], got["2026-12-20"])
+        assertEquals(mapOf("fit" to 50.0, oura to 22.0), got["2026-12-28"]!!.hrv)
+        assertEquals(mapOf("fit" to 2000L), got["2026-12-28"]!!.steps)
+        assertEquals(mapOf(oura to 21.0), got["2026-12-29"]!!.nightHrv)
+    }
 }

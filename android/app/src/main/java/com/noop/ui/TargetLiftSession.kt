@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -60,12 +61,19 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -127,6 +135,8 @@ object TargetLiftController {
         val targetReps: Int? = null,
         val restSec: Int? = null,
         val records: TargetLiftPlus.Records = TargetLiftPlus.Records(),
+        /** The records before this session, which [records] is worked out from. */
+        val baseRecords: TargetLiftPlus.Records = TargetLiftPlus.Records(),
         val hadHistory: Boolean = false,
         val suggestedKg: Double? = null,
     )
@@ -210,6 +220,7 @@ object TargetLiftController {
             targetReps = targetReps,
             restSec = restSec,
             records = TargetLiftPlus.records(history),
+            baseRecords = TargetLiftPlus.records(history),
             hadHistory = history.any { (it.reps ?: 0) > 0 },
             suggestedKg = suggested,
         )
@@ -397,7 +408,24 @@ object TargetLiftController {
                     weight = done.weightKg?.let { kg -> TargetLift.formatWeight(kg, pounds) } ?: "",
                     reps = done.reps?.toString() ?: "",
                 )
-            })
+            }).rescored()
+        }
+    }
+
+    private fun Line.rescored(): Line {
+        val (records, prs) = TargetLiftPlus.replay(baseRecords, slots.mapNotNull { it.done }, hadHistory)
+        return copy(records = records, slots = slots.map { s -> s.copy(prs = s.done?.let { prs[it.id] }.orEmpty()) })
+    }
+
+    /** Correct a logged set's numbers. Its time, place, type and the rest countdown are untouched. */
+    suspend fun editDone(context: Context, lineIdx: Int, slotIdx: Int, weightKg: Double?, reps: Int?) = lock.withLock {
+        val slot = _live.value?.lines?.getOrNull(lineIdx)?.slots?.getOrNull(slotIdx) ?: return@withLock
+        val done = slot.done ?: return@withLock
+        val row = done.copy(weightKg = weightKg, reps = reps)
+        if (row == done) return@withLock
+        store(context).saveSet(row)
+        update(lineIdx) { ln ->
+            ln.copy(slots = ln.slots.toMutableList().also { it[slotIdx] = slot.copy(done = row) }).rescored()
         }
     }
 
@@ -728,6 +756,7 @@ private fun TargetLiftSessionScreen(vm: AppViewModel, onClose: () -> Unit) {
                                     runningStartMs = running?.startMs,
                                     now = now,
                                     onUndo = { si -> scope.launch { TargetLiftController.undo(context, li, si, pounds) } },
+                                    onEditDone = { si, kg, reps -> scope.launch { TargetLiftController.editDone(context, li, si, kg, reps) } },
                                     onStart = { si -> scope.launch { TargetLiftController.startSet(context, li, si) } },
                                     onStop = { scope.launch { if (!TargetLiftController.stopSet(context, pounds)) noReps = true } },
                                     onCancelTiming = { TargetLiftController.cancelSet() },
@@ -913,6 +942,7 @@ private fun ExerciseCard(
     runningStartMs: Long?,
     now: Long,
     onUndo: (Int) -> Unit,
+    onEditDone: (Int, Double?, Int?) -> Unit,
     onStart: (Int) -> Unit,
     onStop: () -> Unit,
     onCancelTiming: () -> Unit,
@@ -1003,7 +1033,7 @@ private fun ExerciseCard(
                     runningSec = if (timing && runningStartMs != null) ((now - runningStartMs) / 1000L).coerceAtLeast(0) else null,
                     canStart = !anyRunning,
                     onWeight = { onEdit(si, it, null) }, onReps = { onEdit(si, null, it) },
-                    onUndo = { onUndo(si) }, onStart = { onStart(si) }, onStop = onStop,
+                    onUndo = { onUndo(si) }, onEditDone = { kg, reps -> onEditDone(si, kg, reps) }, onStart = { onStart(si) }, onStop = onStop,
                     onCancelTiming = onCancelTiming, onLogUntimed = { onLogUntimed(si) },
                     onType = { onType(si, it) }, onRpe = { onRpe(si, it) },
                 )
@@ -1047,6 +1077,7 @@ private fun SetRow(
     onWeight: (String) -> Unit,
     onReps: (String) -> Unit,
     onUndo: () -> Unit,
+    onEditDone: (Double?, Int?) -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onCancelTiming: () -> Unit,
@@ -1055,6 +1086,7 @@ private fun SetRow(
     onRpe: (Double?) -> Unit,
 ) {
     val done = slot.done
+    val latest by rememberUpdatedState(done)
     var menu by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(40.dp)) {
@@ -1080,11 +1112,21 @@ private fun SetRow(
             modifier = Modifier.width(76.dp),
         )
         if (done != null) {
-            Text(TargetLift.formatWeight(done.weightKg, pounds), style = NoopType.bodyNumber, color = Palette.textPrimary,
-                modifier = Modifier.weight(1f).padding(start = Metrics.space12))
+            LoggedNumber(
+                text = done.weightKg?.let { TargetLift.formatWeight(it, pounds) }.orEmpty(), decimal = true,
+                label = "Change set ${slot.setIndex}'s weight", modifier = Modifier.weight(1f),
+            ) {
+                val before = done.weightKg
+                { typed -> onEditDone(TargetLift.parse(typed)?.let { TargetLift.toKg(it, pounds) } ?: before, latest?.reps) }
+            }
             Spacer(Modifier.width(Metrics.space6))
-            Text("${done.reps ?: "–"}", style = NoopType.bodyNumber, color = Palette.textPrimary,
-                modifier = Modifier.weight(1f).padding(start = Metrics.space12))
+            LoggedNumber(
+                text = done.reps?.toString().orEmpty(), decimal = false,
+                label = "Change set ${slot.setIndex}'s reps", modifier = Modifier.weight(1f),
+            ) {
+                val before = done.reps
+                { typed -> onEditDone(latest?.weightKg, TargetLift.parse(typed)?.toInt()?.takeIf { it > 0 } ?: before) }
+            }
         } else {
             NumberField(slot.weight, slot.hint.weightKg?.let { TargetLift.formatWeight(it, pounds) }, decimal = true,
                 onChange = onWeight, modifier = Modifier.weight(1f))
@@ -1094,6 +1136,48 @@ private fun SetRow(
         Spacer(Modifier.width(Metrics.space8))
         SetAction(slot.setIndex, done, runningSec, canStart, onUndo, onStart, onStop)
     }
+}
+
+/**
+ * A logged set's weight or reps: plain text that a tap turns into a field with the number selected. Every
+ * keystroke is saved, so nothing is lost by tapping Start or Finish next; a blank field means the number
+ * from before the edit. [onOpen] runs as editing starts and returns what to do with the typed text.
+ */
+@Composable
+private fun LoggedNumber(text: String, decimal: Boolean, label: String, modifier: Modifier, onOpen: () -> (String) -> Unit) {
+    var save by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    val onTyped = save
+    if (onTyped == null) {
+        Box(
+            modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Metrics.cornerSm))
+                .clickable(onClickLabel = label) { save = onOpen() }
+                .padding(start = Metrics.space12),
+            contentAlignment = Alignment.CenterStart,
+        ) { Text(text.ifEmpty { "–" }, style = NoopType.bodyNumber, color = Palette.textPrimary) }
+        return
+    }
+    val before = remember { text }
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(0, text.length))) }
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    OutlinedTextField(
+        value = value,
+        onValueChange = { v ->
+            val clean = v.text.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(6)
+            val changed = clean != value.text
+            value = if (clean == v.text) v else TextFieldValue(clean, TextRange(clean.length))
+            if (changed) onTyped(clean)
+        },
+        placeholder = { Text(before, style = NoopType.bodyNumber, color = Palette.textTertiary) },
+        singleLine = true,
+        textStyle = NoopType.bodyNumber,
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { save = null }),
+        modifier = modifier.heightIn(min = 48.dp).focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) focused = true else if (focused) save = null },
+        shape = RoundedCornerShape(Metrics.cornerSm),
+    )
 }
 
 /** Width of a set row's Start / Stop / done button (the header row leaves the same gap). */

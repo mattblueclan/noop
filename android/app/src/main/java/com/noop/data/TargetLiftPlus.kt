@@ -94,6 +94,20 @@ object TargetLiftPlus {
         )
     }
 
+    /**
+     * This session's records worked out again from [base] (the history before it) after a logged set was
+     * corrected or undone: the new running records, and which records each set (by id) beat when it was done.
+     */
+    fun replay(base: Records, done: List<LiftSetEntity>, hadHistory: Boolean): Pair<Records, Map<String, List<PrKind>>> {
+        var r = base
+        val prs = HashMap<String, List<PrKind>>()
+        for (s in done.sortedWith(compareBy({ it.endTs ?: 0L }, { it.ord }))) {
+            if (hadHistory) prs[s.id] = newRecords(s, r)
+            r = plus(r, s)
+        }
+        return r to prs
+    }
+
     // MARK: - Progression
 
     /**

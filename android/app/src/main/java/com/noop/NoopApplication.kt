@@ -48,6 +48,7 @@ class NoopApplication : Application() {
         // recovery screen on the next launch.
         CrashCapture.install(this)
         com.noop.data.TargetPriority.init(this) // fork: Target's source priority
+        com.noop.ingest.TargetMorningWatch.start(this) { repository } // fork: looks for last night's sleep from the first unlock (TargetMorningWatch.kt)
         // #1008: pin the pre-change Overnight-only default for existing installs before anything
         // reads it. Idempotent; a no-op on fresh installs and on every launch after the first.
         com.noop.ui.NoopPrefs.migrateContinuousHrvOvernightDefault(this)

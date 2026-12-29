@@ -41,4 +41,10 @@ class TargetSourcesTest {
         // No sessions at all: nothing to judge, so the score stays.
         assertEquals(false, TargetSources.noOvernightSleep(emptyList(), m))
     }
+
+    @Test fun anEmptySleepRingNamesTheAppItWaitsFor() {
+        assertEquals("No night yet", TargetSources.noNightCaption(null, true))
+        assertEquals("Waiting for Oura", TargetSources.noNightCaption("Oura", true))
+        assertEquals("No Oura night", TargetSources.noNightCaption("Oura", false))
+    }
 }
