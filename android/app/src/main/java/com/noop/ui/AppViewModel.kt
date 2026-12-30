@@ -2064,6 +2064,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun loadWorkouts() {
         viewModelScope.launch {
+            runCatching { com.noop.data.TargetRetime.settle(appContext, repository, deviceId, _today.value?.restingHr) } // fork: edited times waiting for heart rate
             val now = System.currentTimeMillis() / 1000
             // #28: read across the strap-id + "my-whoop" union (like HR/sleep), so a re-added/newly-paired
             // strap whose workouts live under "my-whoop" isn't shown an empty Workouts screen.

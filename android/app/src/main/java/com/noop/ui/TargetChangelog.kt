@@ -9,10 +9,20 @@ package com.noop.ui
  */
 object TargetChangelog {
     /** The newest entry's version. */
-    const val VERSION = "12.2.8"
+    const val VERSION = "12.2.9"
 
     /** Newest first. */
     val releases: List<AppChangelog.Release> = listOf(
+        AppChangelog.Release(
+            version = "12.2.9",
+            title = "Edit a finished activity",
+            date = "December 2026",
+            items = listOf(
+                "Change the time of a finished activity or workout. Open it and tap Edit to set when it started, when it ended, or how many minutes it lasted. You can also change which activity it was.",
+                "Strain, calories and heart rate are worked out again for the new time, and you see the new numbers before you save.",
+                "This also works for activities Target detected and you accepted.",
+            ),
+        ),
         AppChangelog.Release(
             version = "12.2.8",
             title = "A timer by the clock, and sleep that arrives by itself",

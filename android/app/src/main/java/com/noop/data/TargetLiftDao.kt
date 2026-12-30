@@ -129,6 +129,9 @@ interface TargetLiftDao {
     @Query("UPDATE liftSession SET endTs = :endTs WHERE id = :id")
     suspend fun endSession(id: String, endTs: Long)
 
+    @Query("UPDATE liftSession SET startTs = :startTs, endTs = :endTs WHERE id = :id")
+    suspend fun setSessionTimes(id: String, startTs: Long, endTs: Long)
+
     @Query("UPDATE liftSession SET sessionRpe = :rpe WHERE id = :id")
     suspend fun setSessionRpe(id: String, rpe: Double?)
 

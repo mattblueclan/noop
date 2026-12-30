@@ -378,7 +378,7 @@ fun WorkoutsScreen(vm: AppViewModel) {
             isCopy = target.isCopy,
             onDismiss = { dialog = null },
             onSave = { row, replacing ->
-                vm.saveManualWorkout(row, replacing)
+                vm.targetSaveEdited(row, replacing) // fork: score the new times (TargetEditTimes.kt)
                 pendingNoteSport = WorkoutEditing.displaySport(row.sport)
                 dialog = null
             },
@@ -1520,6 +1520,7 @@ internal fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: ()
                     Text(dateLabel(row.startTs), style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 val (srcLabel, srcTint) = row.sourceBadge
+                TargetEditButton(vm, row, onSaved = onDismiss) // fork: change its times (TargetEditTimes.kt)
                 SourceBadge(srcLabel, tint = srcTint)
             }
             CardDivider()
