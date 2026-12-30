@@ -552,6 +552,8 @@ so the plan is to port that design to Android. Plan, phases and open questions:
   and scored again when more readings arrive (`settle`, one `// fork` line in `loadWorkouts`). A figure typed in upstream's form wins.
   A paused session's paused time stays out of its length, but its heart rate counts once the times are changed.
 - Tests: `TargetRetimeTest`, `TargetEditTimesTest`.
+- **Checked on the phone 2026-12-29:** a preview of a longer session, and a test session saved with an earlier start and another name
+  (its key moves, no copy left behind). Not checked there: a lifting session, and the later re-score.
 
 ## Every session (on any device)
 

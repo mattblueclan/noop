@@ -6,6 +6,7 @@ import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -168,8 +169,8 @@ private fun EditDialog(vm: AppViewModel, row: WorkoutRow, onClose: () -> Unit, o
                 EditRow("Started") { ValueButton(clock.format(Instant.ofEpochSecond(start))) { pickTime(start) { move(TargetEditTimes.startAt(end, it, zone), end) } } }
                 EditRow("Ended") { ValueButton(clock.format(Instant.ofEpochSecond(end))) { pickTime(end) { move(start, TargetEditTimes.endAt(start, it, zone)) } } }
                 EditRow("Minutes") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metrics.space6)) {
-                        TextButton(onClick = { if (end - start > 360) move(start, end - 300) }) { Text("−5", style = NoopType.body, color = Palette.accent) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metrics.space2)) {
+                        TextButton(onClick = { if (end - start > 360) move(start, end - 300) }, modifier = Modifier.width(44.dp), contentPadding = PaddingValues(0.dp)) { Text("−5", style = NoopType.body, color = Palette.accent) }
                         OutlinedTextField(
                             value = minutes,
                             onValueChange = { t ->
@@ -178,9 +179,9 @@ private fun EditDialog(vm: AppViewModel, row: WorkoutRow, onClose: () -> Unit, o
                                 if (m != null && m > 0) move(start, start + m * 60L, n) else minutes = n
                             },
                             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.width(84.dp),
+                            modifier = Modifier.width(76.dp),
                         )
-                        TextButton(onClick = { move(start, end + 300) }) { Text("+5", style = NoopType.body, color = Palette.accent) }
+                        TextButton(onClick = { move(start, end + 300) }, modifier = Modifier.width(44.dp), contentPadding = PaddingValues(0.dp)) { Text("+5", style = NoopType.body, color = Palette.accent) }
                     }
                 }
                 when {
@@ -259,6 +260,7 @@ private fun Preview(old: WorkoutRow, r: TargetRetime.Reading?) {
 
 @Composable
 private fun Change(label: String, before: String?, after: String?) {
+    if (before == null && after == null) return
     Row(Modifier.fillMaxWidth()) {
         Text(label, style = NoopType.subhead, color = Palette.textSecondary, modifier = Modifier.weight(1f))
         Text("${before ?: "–"} → ${after ?: "–"}", style = NoopType.subhead, color = Palette.textPrimary)
